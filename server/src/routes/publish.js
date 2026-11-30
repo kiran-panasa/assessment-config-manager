@@ -126,6 +126,16 @@ async function waitForPageSettled(page, timeout = 15000) {
   await page.waitForLoadState("networkidle", { timeout }).catch(() => {});
 }
 
+// Clicks via a real mouse-coordinate simulation, which Topin's sticky header/tab
+// bar can intercept (the click lands on the overlay instead of the button
+// underneath, even though the button itself is visible/enabled/stable — seen
+// live: 60s of retries against "Next Month" blocked by a sticky header div).
+// Dispatching .click() directly in the page bypasses screen-coordinate hit
+// testing entirely, so it can't be blocked by whatever happens to be on top.
+async function clickInPage(locator) {
+  await locator.evaluate(el => el.click());
+}
+
 async function ensureMonth(page, targetDate) {
   const picker = page.locator(".react-datepicker").last();
   const targetMonthYear = `${MONTH_NAMES[targetDate.getMonth()]} ${targetDate.getFullYear()}`;
@@ -135,7 +145,7 @@ async function ensureMonth(page, targetDate) {
     const [monthName, yearText] = current.split(" ");
     const currentKey = Number(yearText) * 12 + MONTH_NAMES.indexOf(monthName);
     const targetKey  = targetDate.getFullYear() * 12 + targetDate.getMonth();
-    await picker.getByRole("button", { name: currentKey < targetKey ? "Next Month" : "Previous Month" }).click();
+    await clickInPage(picker.getByRole("button", { name: currentKey < targetKey ? "Next Month" : "Previous Month" }));
     await page.waitForTimeout(200);
   }
   throw new Error(`Could not navigate date picker to ${targetMonthYear}`);
@@ -148,7 +158,7 @@ async function setDateTimeField(page, testId, dateStr, timeStr) {
   await wrapper.locator('input[placeholder="Select Date & Time"]').click();
   await page.locator(".react-datepicker").last().waitFor({ state: "visible" });
   await ensureMonth(page, targetDate);
-  await page.locator(".react-datepicker").last().getByRole("button", { name: buildDateButtonName(targetDate) }).click();
+  await clickInPage(page.locator(".react-datepicker").last().getByRole("button", { name: buildDateButtonName(targetDate) }));
   await page.waitForTimeout(300);
   const pickerEl = page.locator(".react-datepicker").last();
   const scrollResult = await pickerEl.evaluate((el, t) => {
@@ -167,7 +177,7 @@ async function setDateTimeField(page, testId, dateStr, timeStr) {
   }, timeText);
   const el = timeHandle.asElement();
   if (!el) throw new Error(`Time option element not clickable for ${testId}`);
-  await el.click();
+  await timeHandle.evaluate(node => node.click());
   await timeHandle.dispose();
   await page.waitForTimeout(300);
 }

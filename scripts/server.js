@@ -408,6 +408,16 @@ function parseDateTime(dateStr, timeStr) {
   return d;
 }
 
+// Clicks via a real mouse-coordinate simulation, which Topin's sticky header/tab
+// bar can intercept (the click lands on the overlay instead of the button
+// underneath, even though the button itself is visible/enabled/stable — seen
+// live: 60s of retries against "Next Month" blocked by a sticky header div).
+// Dispatching .click() directly in the page bypasses screen-coordinate hit
+// testing entirely, so it can't be blocked by whatever happens to be on top.
+async function clickInPage(locator) {
+  await locator.evaluate(el => el.click());
+}
+
 async function ensureMonth(page, targetDate) {
   const picker = page.locator('.react-datepicker').last();
   const targetMonthYear = `${MONTH_NAMES[targetDate.getMonth()]} ${targetDate.getFullYear()}`;
@@ -418,9 +428,9 @@ async function ensureMonth(page, targetDate) {
     const currentKey = Number(yearText) * 12 + MONTH_NAMES.indexOf(monthName);
     const targetKey = targetDate.getFullYear() * 12 + targetDate.getMonth();
     if (currentKey < targetKey) {
-      await picker.getByRole('button', { name: 'Next Month' }).click();
+      await clickInPage(picker.getByRole('button', { name: 'Next Month' }));
     } else {
-      await picker.getByRole('button', { name: 'Previous Month' }).click();
+      await clickInPage(picker.getByRole('button', { name: 'Previous Month' }));
     }
     await page.waitForTimeout(200);
   }
@@ -436,8 +446,8 @@ async function setDateTimeField(page, testId, dateStr, timeStr) {
   await page.locator('.react-datepicker').last().waitFor({ state: 'visible' });
 
   await ensureMonth(page, targetDate);
-  await page.locator('.react-datepicker').last()
-    .getByRole('button', { name: buildDateButtonName(targetDate) }).click();
+  await clickInPage(page.locator('.react-datepicker').last()
+    .getByRole('button', { name: buildDateButtonName(targetDate) }));
   await page.waitForTimeout(300);
 
   const pickerEl = page.locator('.react-datepicker').last();
@@ -458,7 +468,7 @@ async function setDateTimeField(page, testId, dateStr, timeStr) {
   }, timeText);
   const el = timeHandle.asElement();
   if (!el) throw new Error(`Time option "${timeText}" could not be located for clicking`);
-  await el.click();
+  await timeHandle.evaluate(node => node.click());
   await timeHandle.dispose();
   await page.waitForTimeout(300);
 }
