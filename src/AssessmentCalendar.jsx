@@ -130,7 +130,7 @@ export default function AssessmentCalendar({ S, showToast }) {
                 const collegeNames = stat ? [...stat.colleges].sort() : [];
                 return (
                   <div key={iso} style={{
-                    background: "#fff", padding: "8px 10px",
+                    background: "#fff", minHeight: 108, padding: "8px 10px",
                     opacity: inMonth ? 1 : 0.4,
                     outline: isToday ? "2px solid #00c896" : "none", outlineOffset: -2,
                   }}>
@@ -138,11 +138,7 @@ export default function AssessmentCalendar({ S, showToast }) {
                       {date.getDate()}
                     </div>
                     {stat && (
-                      <div style={{
-                        display: "flex", flexDirection: "column", gap: 1,
-                        height: 90, overflowY: "auto", resize: "vertical",
-                        paddingRight: 4,
-                      }}>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
                         {collegeNames.length > 0 && (
                           <div style={{ marginBottom: 4 }}>
                             <div style={{ fontSize: 10.5, color: "#7c3aed", fontFamily: "'DM Mono', monospace", lineHeight: 1.5 }}>Colleges:</div>
