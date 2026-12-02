@@ -7,10 +7,17 @@ export function useData() {
   return useContext(DataContext);
 }
 
+// NOT d.toISOString().slice(0,10) — that converts to UTC first, and in any
+// timezone ahead of UTC (e.g. IST, +5:30) that shifts the date back by one
+// during the first ~5.5 hours of each local day, silently turning
+// "today + tomorrow" into "yesterday + today" overnight.
 function nDaysAgoDate(n) {
   const d = new Date();
   d.setDate(d.getDate() - n);
-  return d.toISOString().slice(0, 10);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
 }
 
 export function DataProvider({ children }) {

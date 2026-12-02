@@ -7,7 +7,16 @@ const MONTH_NAMES = [
 ];
 const WEEKDAY_LABELS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
 
-function isoDate(d) { return d.toISOString().slice(0, 10); }
+// NOT d.toISOString().slice(0,10) — that converts to UTC first, and in any
+// timezone ahead of UTC (e.g. IST, +5:30) a local-midnight Date always rolls
+// back to the previous day once converted, silently shifting every lookup
+// key, the fetch range, and the "today" highlight by one full day.
+function isoDate(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
 function startOfMonth(d) { return new Date(d.getFullYear(), d.getMonth(), 1); }
 function endOfMonth(d) { return new Date(d.getFullYear(), d.getMonth() + 1, 0); }
 
