@@ -276,6 +276,20 @@ export default function AboutPage({ S }) {
               ))}
             </div>
           </Card>
+
+          {/* Assessment Calendar */}
+          <Card>
+            <H3>Assessment Calendar <Tag color="#059669">calendar</Tag> <Tag color="#94a3b8">super-admin only</Tag></H3>
+            <P style={{ marginBottom: 0 }}>
+              A month-grid overview for whoever needs to see activity across many days at a glance, rather than one date at a time.
+              Each day shows up to five numbers: <strong>Colleges</strong> (distinct campuses with bookings that day),
+              <strong> Bookings</strong> (total student bookings), <strong>Sessions</strong> (distinct exam sessions/slots),
+              <strong> Published</strong>, and <strong>To Publish</strong>. Use Prev/Next to move between months.
+              Unlike the today+tomorrow default used elsewhere in the app, this page deliberately queries a full
+              month at a time — acceptable here since it's gated to <Code>super-admin</Code> only and only loads
+              when that page is actually open.
+            </P>
+          </Card>
         </Section>
 
         {/* ── Key Concepts ── */}

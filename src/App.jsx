@@ -16,6 +16,7 @@ const InvitedStudents   = lazy(() => import("./InvitedStudents"));
 const AdminPanel        = lazy(() => import("./AdminPanel"));
 const InterviewerView   = lazy(() => import("./InterviewerView"));
 const AboutPage         = lazy(() => import("./AboutPage"));
+const AssessmentCalendar = lazy(() => import("./AssessmentCalendar"));
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 
@@ -31,6 +32,7 @@ const IconInvited     = ({ color }) => (<svg width="15" height="15" viewBox="0 0
 const IconAdmin       = ({ color }) => (<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>);
 const IconInterviews  = ({ color }) => (<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><circle cx="9" cy="16" r="2"/><path d="M15 14h2v4h-2z"/></svg>);
 const IconAbout       = ({ color }) => (<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>);
+const IconCalendar    = ({ color }) => (<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="14" x2="8" y2="14"/><line x1="12" y1="14" x2="12" y2="14"/><line x1="16" y1="14" x2="16" y2="14"/></svg>);
 
 // ── Route guard ───────────────────────────────────────────────────────────────
 
@@ -64,6 +66,7 @@ function AppShell() {
   if (!userProfile || userProfile.status !== "active") return <Navigate to="/pending" replace />;
 
   const isAdminRole = userProfile.role === "admin" || userProfile.role === "super-admin";
+  const isSuperAdmin = userProfile.role === "super-admin";
 
   const NAV_ITEMS = useMemo(() => [
     { key:"assessments", label:"Assessment Configurations", Icon:IconAssessment },
@@ -72,8 +75,9 @@ function AppShell() {
     { key:"invited",     label:"Invited Students",          Icon:IconInvited },
     { key:"interviews",  label:"Interview Schedule",        Icon:IconInterviews },
     ...(isAdminRole ? [{ key:"admin", label:"Admin Panel", Icon:IconAdmin }] : []),
+    ...(isSuperAdmin ? [{ key:"calendar", label:"Assessment Calendar", Icon:IconCalendar }] : []),
     { key:"about", label:"About", Icon:IconAbout, alwaysUnlocked:true },
-  ], [isAdminRole]);
+  ], [isAdminRole, isSuperAdmin]);
 
   const currentPage = location.pathname.slice(1) || "assessments";
 
@@ -86,7 +90,7 @@ function AppShell() {
         <nav style={S.sidebarNav}>
           {NAV_ITEMS.map(({ key, label, Icon, alwaysUnlocked }) => {
             const active = currentPage === key;
-            const locked = !alwaysUnlocked && key !== "admin" && !allowedPages.includes(key);
+            const locked = !alwaysUnlocked && key !== "admin" && key !== "calendar" && !allowedPages.includes(key);
             return (
               <button key={key}
                 style={{ ...S.sidebarItem(active), color:locked?"#cbd5e1":active?"#059669":"#64748b", cursor:locked?"not-allowed":"pointer" }}
@@ -116,6 +120,7 @@ function AppShell() {
             <Route path="/invited"     element={<ProtectedRoute allowed={allowedPages.includes("invited")||isAdminRole}><InvitedStudents   S={S} showToast={showToast} /></ProtectedRoute>} />
             <Route path="/interviews"  element={<ProtectedRoute allowed={allowedPages.includes("interviews")||isAdminRole}><InterviewerView   S={S} showToast={showToast} /></ProtectedRoute>} />
             <Route path="/admin"       element={<ProtectedRoute allowed={isAdminRole}><AdminPanel S={S} showToast={showToast} /></ProtectedRoute>} />
+            <Route path="/calendar"    element={<ProtectedRoute allowed={isSuperAdmin}><AssessmentCalendar S={S} showToast={showToast} /></ProtectedRoute>} />
             <Route path="/about"       element={<AboutPage S={S} />} />
             <Route path="*"            element={<Navigate to="/" replace />} />
           </Routes>
