@@ -118,6 +118,7 @@ export default function AssessmentCalendar({ S, showToast }) {
                 const iso = isoDate(date);
                 const stat = statsByDate.get(iso);
                 const isToday = iso === todayIso;
+                const collegeNames = stat ? [...stat.colleges].sort() : [];
                 return (
                   <div key={iso} style={{
                     background: "#fff", minHeight: 108, padding: "8px 10px",
@@ -129,7 +130,11 @@ export default function AssessmentCalendar({ S, showToast }) {
                     </div>
                     {stat && (
                       <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                        {stat.colleges.size > 0 && statLine("Colleges", stat.colleges.size, "#7c3aed")}
+                        {collegeNames.length > 0 && (
+                          <div style={{ fontSize: 10.5, color: "#7c3aed", fontFamily: "'DM Mono', monospace", lineHeight: 1.5, marginBottom: 2, wordBreak: "break-word" }}>
+                            Colleges: <strong>{collegeNames.join(", ")}</strong>
+                          </div>
+                        )}
                         {stat.bookings > 0 && statLine("Bookings", stat.bookings, "#3b82f6")}
                         {stat.sessions > 0 && statLine("Sessions", stat.sessions, "#64748b")}
                         {stat.published > 0 && statLine("Published", stat.published, "#00c896")}
