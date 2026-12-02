@@ -51,7 +51,7 @@ export default function AboutPage({ S }) {
   const steps = [
     { n: "1", label: "Configure Assessments", color: "#3b82f6", desc: "Set the Topin config URL and duration for each Skill + Level combination. This is the master reference all other pages use." },
     { n: "2", label: "Upload Student Bookings", color: "#7c3aed", desc: "Upload a CSV (or fetch directly from the Replit/Neon DB) for a contest date. The system auto-creates unique Exam Sessions from the bookings." },
-    { n: "3", label: "Publish Sessions on Topin", color: "#f5a623", desc: "A local Playwright server logs into Topin, clones the base template per session, applies the config, and marks each session as Published." },
+    { n: "3", label: "Publish Sessions on Topin", color: "#f5a623", desc: "Either a local Playwright server or the Topin Publisher browser extension logs into Topin, clones the base template per session, applies the config, and marks each session as Published." },
     { n: "4", label: "Invite Students", color: "#00c896", desc: "An API call is made for each pending student linking them to their Unique Exam ID on Topin." },
     { n: "5", label: "Track & Export", color: "#059669", desc: "The Invited Students page shows every student's personalised assessment link, TinyURL, invite status, and lets you download a CSV." },
   ];
@@ -83,7 +83,7 @@ export default function AboutPage({ S }) {
             <P style={{ marginBottom: 0 }}>
               Access is role-gated — an admin must approve each new user and assign them a role that controls which pages they can see.
               The app is deployed on <strong>GitHub Pages</strong> (frontend) and uses <strong>Firebase Firestore</strong> as its database.
-              Publishing and inviting requires a <strong>local server</strong> to be running on the operator's machine.
+              Publishing and inviting requires either a <strong>local server</strong> running on the operator's machine, or the <strong>Topin Publisher browser extension</strong> — see the Create Assessments section below.
             </P>
           </Card>
         </Section>
@@ -152,7 +152,7 @@ export default function AboutPage({ S }) {
                 ["Upload CSV", <>Required columns: <Code>Booking ID</Code>, <Code>Skill</Code>, <Code>Skill Level</Code>, <Code>Contest Date</Code>, <Code>Time Slot</Code>. If duplicate Booking IDs are found you can choose to skip them (save only new rows) or overwrite all. A <strong>Buffer Time</strong> (minutes, default 30) is added on top of the configured duration to compute End Time.</>],
                 ["Fetch from DB", <>Pick a contest date and click Fetch — the app calls the backend which queries the Postgres DB and returns all bookings for that date. You can also download the fetched data as a CSV before saving.</>],
                 ["Slot Bookings", <>Raw booking rows table. Filterable by Date, Skill, Level, Time Slot, Campus, Batch, and Invite Status. Rows where invite has already been sent are protected from bulk delete.</>],
-                ["Unique Assessments", <>One row per exam session. Shows Publish Status (Pending / Published / Failed), the auto-generated EXIT PIN, and Topin Assessment ID once published. You can manually mark a session as published, reset it to Pending, download as CSV, or bulk-delete unpublished sessions.</>],
+                ["Unique Assessments", <>One row per exam session. Shows Publish Status (Pending / Published / Failed) and Topin Assessment ID once published (the EXIT PIN column is currently disabled — see Key Concepts). You can manually mark a session as published, reset it to Pending, download as CSV, or bulk-delete unpublished sessions. The same Topin ID / Config Link / User Assessment Link / Exam pin & Exit Pin Link fields can also be bulk-set via CSV from the Invited Students page.</>],
                 ["User Mapping", <>Each student cross-referenced to their Unique Exam ID. A ⚠ icon appears if no matching session was found (usually means the booking was uploaded before the session was created). Downloadable as CSV.</>],
               ].map(([tab, desc]) => (
                 <div key={tab} style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 8, padding: "14px 16px" }}>
@@ -177,6 +177,9 @@ export default function AboutPage({ S }) {
               <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#00c896", display: "inline-block" }} />
               <span style={{ fontSize: 12, color: "#64748b" }}>Green dot = server reachable. Red dot = server offline. Run <Code>node src/index.js</Code> in the server folder.</span>
             </div>
+            <div style={{ marginBottom: 16, padding: "12px 16px", background: "#f5f3ff", border: "1px solid #ddd6fe", borderRadius: 8, fontSize: 12, color: "#5b21b6", lineHeight: 1.7 }}>
+              <strong>Alternative — Topin Publisher browser extension:</strong> instead of keeping this server running, you can install the <Code>topin-extension/</Code> Chrome extension once and publish from a tab in your own already-logged-in browser — no server to start each day. It runs the same clone/fill/publish steps and writes the same Firestore fields, so either path shows up identically everywhere in the app. See <Code>topin-extension/README.md</Code> for install steps.
+            </div>
             <Divider />
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 16 }}>
               {[
@@ -191,7 +194,7 @@ export default function AboutPage({ S }) {
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
               <div style={{ padding: "12px 16px", background: "#f0fdf9", border: "1px solid #6ee7b7", borderRadius: 8, fontSize: 12, color: "#065f46", lineHeight: 1.7 }}>
-                <strong>Publish Sessions:</strong> For each unpublished Exam Session on the selected date, the server logs into Topin with the OTP, clones the base template, applies the config URL from Assessments, sets start/end times and the EXIT PIN, then publishes. The Topin Assessment ID and config/details links are saved back to Firestore.
+                <strong>Publish Sessions:</strong> For each unpublished Exam Session on the selected date, the server logs into Topin with the OTP, clones the base template, applies the config URL from Assessments, sets start/end times, then publishes (the EXIT PIN step is currently skipped — see Key Concepts). The Topin Assessment ID and config/details links are saved back to Firestore.
               </div>
               <div style={{ padding: "12px 16px", background: "#eff6ff", border: "1px solid #bfdbfe", borderRadius: 8, fontSize: 12, color: "#1e40af", lineHeight: 1.7 }}>
                 <strong>Invite Students:</strong> For each student on the selected date whose invite hasn't been sent yet, a POST is made to the Invite API with the student's UID and Unique Exam ID. Status is saved back to the booking record in Firestore.
@@ -203,9 +206,15 @@ export default function AboutPage({ S }) {
           <Card>
             <H3>Invited Students <Tag color="#00c896">invited</Tag></H3>
             <P>
-              Read-only tracker for all students across all dates. Every booking row is joined with its session to show the full picture:
-              personalised assessment link, TinyURL, invite status, config link, and details link.
+              Every booking row is joined with its session to show the full picture:
+              personalised assessment link, TinyURL, invite status, config link, and exam pin & exit pin link.
               Supports text search (name, NIAT ID, UID, Exam ID) and dropdown filters. Downloadable as CSV.
+              The <strong>Unique Assessments</strong> tab here also has an <strong>Upload Manual CSV</strong> button —
+              rows are matched to existing sessions by <strong>Unique Exam ID</strong> and used to bulk-set Topin ID,
+              Config Link, User Assessment Link, and Exam pin & Exit Pin Link without needing to publish through
+              the automation at all (useful for backfilling results recorded outside this app). The same update
+              is instantly visible on both this page and the Unique Assessments tab in Student Bookings, since
+              they read the same underlying session data.
             </P>
             <Divider />
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
@@ -228,8 +237,22 @@ export default function AboutPage({ S }) {
             <P>
               Manage and view interview slots. An admin uploads a CSV with all interviews; each panelist then sees <strong>only their own rows</strong> — the table is automatically filtered by the logged-in user's email against the <Code>Panelist Email</Code> column.
             </P>
-            <div style={{ padding: "12px 16px", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 8, fontSize: 12, color: "#475569", lineHeight: 1.7 }}>
+            <div style={{ padding: "12px 16px", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 8, fontSize: 12, color: "#475569", lineHeight: 1.7, marginBottom: 16 }}>
               <strong>Required CSV columns:</strong> <Code>Candidate Name</Code>, <Code>Panelist Email</Code>. Optional: <Code>Candidate UID</Code>, <Code>Candidate Resume</Code>, <Code>Interview Date</Code>, <Code>Interview Time</Code>, <Code>Panelist Name</Code>, <Code>BOA</Code>, <Code>Meet Link</Code>, <Code>Recording Link</Code>, <Code>Interview Status</Code>, <Code>Role</Code>, <Code>Round</Code>.
+            </div>
+            <Divider />
+            <H3>Completed Interviews <Tag color="#94a3b8">admins only</Tag></H3>
+            <P>
+              A separate tab on this same page that syncs <strong>completed NIAT interviews</strong> from an external
+              system called <strong>Interview Coordinator</strong>, rather than CSV upload. Click <strong>Sync Now</strong> to
+              pull every interview completed since the last sync, store it locally, and group it into two sections —
+              <strong> Product Mastery</strong> and <strong>Systems Mastery</strong> — by matching keywords in the interview's
+              template name (Interview Coordinator has no dedicated category field, so this match is what sorts them).
+              Anything that looks like a NIAT interview but doesn't match either keyword still shows up, flagged as
+              Uncategorized, rather than being silently dropped.
+            </P>
+            <div style={{ padding: "12px 16px", background: "#fffbeb", border: "1px solid #fde68a", borderRadius: 8, fontSize: 12, color: "#92400e", lineHeight: 1.7 }}>
+              <strong>Requires setup:</strong> the backend needs <Code>INTERVIEW_COORDINATOR_API_URL</Code> and <Code>INTERVIEW_COORDINATOR_API_TOKEN</Code> configured (see <Code>server/.env.example</Code>), and Interview Coordinator's own sync endpoint must be active on their end. If Sync Now fails, the page keeps showing whatever was synced last rather than clearing the table.
             </div>
           </Card>
 
@@ -262,8 +285,9 @@ export default function AboutPage({ S }) {
               ["Session Key", "A composite string that uniquely identifies one exam slot: skill||level||YYYY-MM-DD||HHMM. Two bookings with the same four values share one session — uploading the same data twice will reuse the existing session rather than creating a duplicate."],
               ["Unique Exam ID", <>Auto-generated identifier in the format <Code>NG26_NIAT_GRIT_SKILL_LN_YYYY-MM-DD_HHMM</Code>. This is what the invite API uses to link a student to their specific exam on Topin.</>],
               ["Buffer Time", "Extra minutes added on top of the assessment duration to compute End Time. Default is 30 minutes. Useful for giving students time to read instructions, take breaks, etc. Applied at upload time — changing it later requires re-uploading."],
-              ["EXIT PIN", "A 6-character alphanumeric PIN auto-generated per session. Used as the exam exit code on Topin. Shown in the Unique Assessments table with an orange badge."],
-              ["Local Server", <>The local Node.js + Playwright server (<Code>server/src/index.js</Code>) must be running on your machine to use Publish Sessions or Invite Students. It handles browser automation and API calls that can't be done securely from the browser. The green/red dot in the Create Assessments header shows its status.</>],
+              ["EXIT PIN", "Currently disabled — generation, the Topin publish step, and the portal column are all switched off (flagged, not deleted, so it's a quick flip to restore if needed again). When enabled, it's a 6-character alphanumeric PIN auto-generated per session and used as the exam exit code on Topin, shown in the Unique Assessments table with an orange badge."],
+              ["Local Server", <>The local Node.js + Playwright server (<Code>server/src/index.js</Code>) must be running on your machine to use Publish Sessions or Invite Students — or use the <strong>Topin Publisher browser extension</strong> (<Code>topin-extension/</Code>) instead, which needs no server at all. It handles browser automation and API calls that can't be done securely from the browser. The green/red dot in the Create Assessments header shows the server's status.</>],
+              ["Default data window", "Student Bookings, Invited Students, and Create Assessments all default to showing only today's and tomorrow's sessions/bookings on open, rolling forward automatically at midnight — not a fixed history. Use the date picker on each page to look at a specific past or future date instead."],
               ["Role-based access", "Every user has a role (e.g., 'Operator', 'Panelist'). Roles define which pages are accessible — locked pages show a 🔒 icon in the sidebar. The Credentials tab within Create Assessments is an additional permission on top of page access."],
             ].map(([title, desc]) => (
               <div key={title} style={{ ...S.card, marginBottom: 0, padding: "20px 24px" }}>
@@ -280,9 +304,11 @@ export default function AboutPage({ S }) {
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24 }}>
               {[
                 ["Frontend", "React + Vite, deployed as a static site on GitHub Pages. All styles are inline (no CSS framework). Routing via React Router."],
-                ["Auth & Database", "Firebase Authentication (Google sign-in) + Firestore for all app data: bookings, sessions, assessments, users, roles, settings, and logs."],
-                ["Local Server", "Node.js + Express + Playwright. Runs on the operator's machine. Handles Topin browser automation and the student invite API calls. Streams progress back to the browser via SSE."],
-                ["Topin", "The external assessment platform. Sessions are created/published here via the config URL stored in Assessment Configurations. The local server drives Topin's web UI using Playwright."],
+                ["Auth & Database", "Firebase Authentication (email/password sign-in) + Firestore for all app data: bookings, sessions, assessments, users, roles, settings, interviews, and logs."],
+                ["Local Server", "Node.js + Express + Playwright. Runs on the operator's machine (or hosted on Northflank). Handles Topin browser automation and the student invite API calls. Streams progress back to the browser via SSE."],
+                ["Topin Publisher extension", "A Chrome extension (topin-extension/) that does the same Topin publish automation as the local server, but as plain DOM events inside the operator's own logged-in browser tab instead of a Playwright-driven headless browser — no server to run, and no bot-detection risk."],
+                ["Topin", "The external assessment platform. Sessions are created/published here via the config URL stored in Assessment Configurations. Either the local server or the browser extension drives Topin's web UI."],
+                ["Interview Coordinator", "A separate external system that runs and records interviews. The Completed Interviews tab on Interview Schedule pulls completed NIAT interviews from its sync API into this app's own Firestore."],
                 ["Replit / Neon DB", "A Postgres database that holds the raw booking data. The 'Fetch from DB' feature in Student Bookings queries this via the backend API."],
                 ["TinyURL", "Third-party URL shortener API used to generate short links for student assessment URLs. Token is stored in Credentials and called from the local server."],
               ].map(([name, desc]) => (
