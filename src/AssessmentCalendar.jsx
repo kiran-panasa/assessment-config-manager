@@ -131,8 +131,13 @@ export default function AssessmentCalendar({ S, showToast }) {
                     {stat && (
                       <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
                         {collegeNames.length > 0 && (
-                          <div style={{ fontSize: 10.5, color: "#7c3aed", fontFamily: "'DM Mono', monospace", lineHeight: 1.5, marginBottom: 2, wordBreak: "break-word" }}>
-                            Colleges: <strong>{collegeNames.join(", ")}</strong>
+                          <div style={{ marginBottom: 4 }}>
+                            <div style={{ fontSize: 10.5, color: "#7c3aed", fontFamily: "'DM Mono', monospace", lineHeight: 1.5 }}>Colleges:</div>
+                            {collegeNames.map((name, i) => (
+                              <div key={name} style={{ fontSize: 10.5, color: "#7c3aed", fontFamily: "'DM Mono', monospace", lineHeight: 1.6, wordBreak: "break-word" }}>
+                                {i + 1}. {name}
+                              </div>
+                            ))}
                           </div>
                         )}
                         {stat.bookings > 0 && statLine("Bookings", stat.bookings, "#3b82f6")}
