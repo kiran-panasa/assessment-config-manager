@@ -26,6 +26,12 @@ const UA          = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.3
 // Exit PIN step disabled per request (2026-11-10) — skip straight to
 // Save & Next instead. Flip to true to resume setting it.
 const EXIT_PIN_ENABLED = false;
+// HAR recording buffers every request/response (incl. bodies) in memory for
+// the whole context lifetime. The publish context stays open across every
+// session in a run, so on a 70+ session batch that buffer grows large enough
+// to crash the server (OOM on constrained hosts). Off by default — only turn
+// on (RECORD_HAR=true) when actively debugging a Topin selector/API issue.
+const RECORD_HAR  = process.env.RECORD_HAR === "true";
 const isHeadless  = process.env.HEADLESS !== "false";
 const browserArgs = process.platform === "linux"
   ? ["--no-sandbox","--disable-setuid-sandbox","--disable-dev-shm-usage","--disable-gpu","--single-process","--disable-accelerated-2d-canvas","--no-zygote"]
@@ -421,7 +427,8 @@ async function runPublish(mobile, otp, date) {
   }
 
   const context = await browser.newContext({
-    recordHar: { path: HAR_FILE }, userAgent: UA,
+    userAgent: UA,
+    ...(RECORD_HAR ? { recordHar: { path: HAR_FILE } } : {}),
     ...(sessionRestored ? { storageState: COOKIES_FILE } : {}),
   });
   setupTokenCapture(context, broadcast);
