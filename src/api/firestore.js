@@ -252,7 +252,7 @@ export async function bulkDeleteSessions(ids) {
   }
 }
 
-export async function bulkUpdateSessionsFromCsv(csvRows) {
+export async function bulkUpdateSessionsFromCsv(csvRows, onProgress) {
   const snap = await getDocs(query(
     collection(db, "examSessions"),
     where("dateOfAssessment", ">=", cutoffDate()),
@@ -267,24 +267,22 @@ export async function bulkUpdateSessionsFromCsv(csvRows) {
   const toUpdate = csvRows.filter(r => r.uniqueExamId && byExamId.has(r.uniqueExamId.trim()));
   const notFound  = csvRows.length - toUpdate.length;
 
-  for (let i = 0; i < toUpdate.length; i += 499) {
-    const batch = writeBatch(db);
-    for (const row of toUpdate.slice(i, i + 499)) {
-      const docId  = byExamId.get(row.uniqueExamId.trim());
-      const update = { publishStatus: "published", publishedAt: new Date().toISOString(), publishError: null };
-      if (row.topinAssessmentId) update.topinAssessmentId = row.topinAssessmentId;
-      if (row.assessmentLink)    update.assessmentLink    = row.assessmentLink;
-      if (row.viewAssessmentUrl) update.viewAssessmentUrl = row.viewAssessmentUrl;
-      if (row.viewDetailsUrl)    update.viewDetailsUrl    = row.viewDetailsUrl;
-      batch.update(doc(db, "examSessions", docId), update);
-    }
-    await batch.commit();
+  for (let i = 0; i < toUpdate.length; i++) {
+    const row    = toUpdate[i];
+    const docId  = byExamId.get(row.uniqueExamId.trim());
+    const update = { publishStatus: "published", publishedAt: new Date().toISOString(), publishError: null };
+    if (row.topinAssessmentId) update.topinAssessmentId = row.topinAssessmentId;
+    if (row.assessmentLink)    update.assessmentLink    = row.assessmentLink;
+    if (row.viewAssessmentUrl) update.viewAssessmentUrl = row.viewAssessmentUrl;
+    if (row.viewDetailsUrl)    update.viewDetailsUrl    = row.viewDetailsUrl;
+    await updateDoc(doc(db, "examSessions", docId), update);
+    onProgress?.(i + 1, toUpdate.length);
   }
 
   return { updated: toUpdate.length, notFound };
 }
 
-export async function bulkSyncFromStudentsCsv(csvRows) {
+export async function bulkSyncFromStudentsCsv(csvRows, onProgress) {
   const now = new Date().toISOString();
 
   // Build per-examId link data (first row with links wins)
@@ -300,43 +298,27 @@ export async function bulkSyncFromStudentsCsv(csvRows) {
     }
   }
 
-  // Update examSessions: mark published + fill links
-  const sessionsSnap = await getDocs(query(
-    collection(db, "examSessions"),
-    where("dateOfAssessment", ">=", cutoffDate()),
-    orderBy("dateOfAssessment", "asc"),
-  ));
+  // Fetch examSessions + bookingRows up front so the combined row count is
+  // known before processing starts (needed to report live "X of Y" progress).
+  const [sessionsSnap, bookingsSnap] = await Promise.all([
+    getDocs(query(
+      collection(db, "examSessions"),
+      where("dateOfAssessment", ">=", cutoffDate()),
+      orderBy("dateOfAssessment", "asc"),
+    )),
+    getDocs(query(
+      collection(db, "bookingRows"),
+      where("contestDate", ">=", cutoffDate()),
+      orderBy("contestDate", "asc"),
+    )),
+  ]);
+
   const sessionDocMap = new Map();
   sessionsSnap.docs.forEach(d => {
     const uid = d.data().uniqueExamId;
     if (uid) sessionDocMap.set(uid.trim(), d.id);
   });
 
-  const sessionExamIds = [...sessionUpdates.keys()].filter(uid => sessionDocMap.has(uid.trim()));
-  let sessionsUpdated  = 0;
-  let sessionsNotFound = sessionUpdates.size - sessionExamIds.length;
-
-  for (let i = 0; i < sessionExamIds.length; i += 499) {
-    const batch = writeBatch(db);
-    for (const examId of sessionExamIds.slice(i, i + 499)) {
-      const docId  = sessionDocMap.get(examId.trim());
-      const links  = sessionUpdates.get(examId);
-      const update = { publishStatus: "published", publishedAt: now, publishError: null };
-      if (links.userAssessmentLink) update.assessmentLink    = links.userAssessmentLink;
-      if (links.configLink)         update.viewAssessmentUrl = links.configLink;
-      if (links.detailsLink)        update.viewDetailsUrl    = links.detailsLink;
-      batch.update(doc(db, "examSessions", docId), update);
-      sessionsUpdated++;
-    }
-    await batch.commit();
-  }
-
-  // Update bookingRows: set inviteStatus for sent/failed rows
-  const bookingsSnap = await getDocs(query(
-    collection(db, "bookingRows"),
-    where("contestDate", ">=", cutoffDate()),
-    orderBy("contestDate", "asc"),
-  ));
   const byNiatId     = new Map();
   const byStudentUid = new Map();
   bookingsSnap.docs.forEach(d => {
@@ -345,23 +327,41 @@ export async function bulkSyncFromStudentsCsv(csvRows) {
     if (data.studentUid) byStudentUid.set(data.studentUid.trim(), d.id);
   });
 
+  const sessionExamIds = [...sessionUpdates.keys()].filter(uid => sessionDocMap.has(uid.trim()));
   const rowsToUpdate   = csvRows.filter(r => r.inviteStatus === "sent" || r.inviteStatus === "failed");
+
+  let sessionsUpdated  = 0;
+  let sessionsNotFound = sessionUpdates.size - sessionExamIds.length;
   let studentsUpdated  = 0;
   let studentsNotFound = 0;
 
-  for (let i = 0; i < rowsToUpdate.length; i += 499) {
-    const batch = writeBatch(db);
-    for (const row of rowsToUpdate.slice(i, i + 499)) {
-      const docId = (row.niatId     && byNiatId.get(row.niatId.trim()))
-                 || (row.studentUid && byStudentUid.get(row.studentUid.trim()));
-      if (!docId) { studentsNotFound++; continue; }
-      const update = row.inviteStatus === "sent"
-        ? { inviteStatus: "sent", invitedAt: now, inviteError: null }
-        : { inviteStatus: "failed" };
-      batch.update(doc(db, "bookingRows", docId), update);
-      studentsUpdated++;
-    }
-    await batch.commit();
+  const total = sessionExamIds.length + rowsToUpdate.length;
+  let done = 0;
+
+  // Update examSessions: mark published + fill links
+  for (const examId of sessionExamIds) {
+    const docId  = sessionDocMap.get(examId.trim());
+    const links  = sessionUpdates.get(examId);
+    const update = { publishStatus: "published", publishedAt: now, publishError: null };
+    if (links.userAssessmentLink) update.assessmentLink    = links.userAssessmentLink;
+    if (links.configLink)         update.viewAssessmentUrl = links.configLink;
+    if (links.detailsLink)        update.viewDetailsUrl    = links.detailsLink;
+    await updateDoc(doc(db, "examSessions", docId), update);
+    sessionsUpdated++;
+    onProgress?.(++done, total);
+  }
+
+  // Update bookingRows: set inviteStatus for sent/failed rows
+  for (const row of rowsToUpdate) {
+    const docId = (row.niatId     && byNiatId.get(row.niatId.trim()))
+               || (row.studentUid && byStudentUid.get(row.studentUid.trim()));
+    if (!docId) { studentsNotFound++; onProgress?.(++done, total); continue; }
+    const update = row.inviteStatus === "sent"
+      ? { inviteStatus: "sent", invitedAt: now, inviteError: null }
+      : { inviteStatus: "failed" };
+    await updateDoc(doc(db, "bookingRows", docId), update);
+    studentsUpdated++;
+    onProgress?.(++done, total);
   }
 
   return { sessionsUpdated, sessionsNotFound, studentsUpdated, studentsNotFound };

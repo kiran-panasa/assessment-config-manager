@@ -75,11 +75,13 @@ export default function InvitedStudents({ S, showToast }) {
   const csvInputRef              = useRef(null);
   const [uploadPreview, setUploadPreview] = useState(null);
   const [uploading, setUploading]         = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(null); // { done, total }
 
   // manual CSV upload state (Invited Students tab)
   const studentsCsvInputRef                               = useRef(null);
   const [studentsUploadPreview, setStudentsUploadPreview] = useState(null);
   const [studentsUploading, setStudentsUploading]         = useState(false);
+  const [studentsUploadProgress, setStudentsUploadProgress] = useState(null); // { done, total }
 
   const sessionMap = useMemo(() => {
     const m = new Map();
@@ -209,8 +211,12 @@ export default function InvitedStudents({ S, showToast }) {
   const handleConfirmUpload = useCallback(async () => {
     if (!uploadPreview?.matched?.length) return;
     setUploading(true);
+    setUploadProgress({ done: 0, total: uploadPreview.matched.length });
     try {
-      const { updated, notFound } = await bulkUpdateSessionsFromCsv(uploadPreview.rows);
+      const { updated, notFound } = await bulkUpdateSessionsFromCsv(
+        uploadPreview.rows,
+        (done, total) => setUploadProgress({ done, total }),
+      );
       showToast(`${updated} session(s) updated${notFound ? `, ${notFound} Unique Exam ID(s) not found` : ""}.`);
       setUploadPreview(null);
       await refreshData();
@@ -218,6 +224,7 @@ export default function InvitedStudents({ S, showToast }) {
       showToast(err.message || "Upload failed.", "error");
     }
     setUploading(false);
+    setUploadProgress(null);
   }, [uploadPreview, refreshData, showToast]);
 
   const handleStudentsCsvFile = useCallback((file) => {
@@ -254,8 +261,13 @@ export default function InvitedStudents({ S, showToast }) {
   const handleConfirmStudentsUpload = useCallback(async () => {
     if (!studentsUploadPreview) return;
     setStudentsUploading(true);
+    const total = studentsUploadPreview.matchedSessions.length + studentsUploadPreview.matchedStudents.length;
+    setStudentsUploadProgress({ done: 0, total });
     try {
-      const result = await bulkSyncFromStudentsCsv(studentsUploadPreview.rows);
+      const result = await bulkSyncFromStudentsCsv(
+        studentsUploadPreview.rows,
+        (done, t) => setStudentsUploadProgress({ done, total: t }),
+      );
       const parts = [];
       if (result.sessionsUpdated) parts.push(`${result.sessionsUpdated} session(s) published`);
       if (result.studentsUpdated) parts.push(`${result.studentsUpdated} student(s) updated`);
@@ -267,6 +279,7 @@ export default function InvitedStudents({ S, showToast }) {
       showToast(err.message || "Upload failed.", "error");
     }
     setStudentsUploading(false);
+    setStudentsUploadProgress(null);
   }, [studentsUploadPreview, refreshData, showToast]);
 
   // ── Shared helpers ───────────────────────────────────────────────────────────
@@ -597,7 +610,9 @@ export default function InvitedStudents({ S, showToast }) {
               <button onClick={handleConfirmUpload}
                 disabled={uploading || !uploadPreview.matched.length}
                 style={{ ...S.btn("primary"), padding: "10px 22px", fontSize: 13, background: "#7c3aed", opacity: (!uploadPreview.matched.length || uploading) ? 0.5 : 1 }}>
-                {uploading ? "Updating…" : `Apply ${uploadPreview.matched.length} Update(s)`}
+                {uploading
+                  ? `Processing ${uploadProgress?.done ?? 0} of ${uploadProgress?.total ?? uploadPreview.matched.length}…`
+                  : `Apply ${uploadPreview.matched.length} Update(s)`}
               </button>
             </div>
           </div>
@@ -705,7 +720,9 @@ export default function InvitedStudents({ S, showToast }) {
                 disabled={studentsUploading || (!studentsUploadPreview.matchedSessions.length && !studentsUploadPreview.matchedStudents.length)}
                 style={{ ...S.btn("primary"), padding: "10px 22px", fontSize: 13, background: "#7c3aed",
                   opacity: ((!studentsUploadPreview.matchedSessions.length && !studentsUploadPreview.matchedStudents.length) || studentsUploading) ? 0.5 : 1 }}>
-                {studentsUploading ? "Syncing…" : `Apply ${studentsUploadPreview.matchedSessions.length} Session(s) + ${studentsUploadPreview.matchedStudents.length} Student(s)`}
+                {studentsUploading
+                  ? `Processing ${studentsUploadProgress?.done ?? 0} of ${studentsUploadProgress?.total ?? 0}…`
+                  : `Apply ${studentsUploadPreview.matchedSessions.length} Session(s) + ${studentsUploadPreview.matchedStudents.length} Student(s)`}
               </button>
             </div>
           </div>
