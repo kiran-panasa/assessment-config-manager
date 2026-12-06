@@ -80,6 +80,18 @@ export default function CreateAssessments({ S, showToast }) {
     esRef.current = es;
     es.onmessage = (e) => {
       const data = JSON.parse(e.data);
+      if (data.type === "progress") {
+        if (data.sessionId) {
+          setExamSessions(ss => ss.map(s => s.id === data.sessionId ? { ...s, publishStatus: data.publishStatus } : s));
+        }
+        if (data.bookingUpdates) {
+          setBookingRows(rows => rows.map(r => {
+            const u = data.bookingUpdates.find(x => x.id === r.id);
+            return u ? { ...r, inviteStatus: u.inviteStatus } : r;
+          }));
+        }
+        return;
+      }
       appendLog({ type: data.type, message: data.message, ts: data.ts || Date.now(), id: (data.ts || Date.now()) + Math.random() });
       if (data.type === "done") {
         setRunning(null);

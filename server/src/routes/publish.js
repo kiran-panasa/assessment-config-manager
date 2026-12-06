@@ -445,10 +445,12 @@ async function runPublish(mobile, otp, date) {
           publishError: null,
         });
         broadcast("success", `  Assessment ID: ${assessmentId}`);
+        broadcast("progress", "", { sessionId: session.id, publishStatus: "published" });
         passed++;
       } catch (err) {
         broadcast("error", `  Failed: ${err.message}`);
         await db.collection("examSessions").doc(session.id).update({ publishStatus: "failed", publishError: err.message }).catch(() => {});
+        broadcast("progress", "", { sessionId: session.id, publishStatus: "failed" });
         failed++;
       }
       await page.waitForTimeout(200);
@@ -542,6 +544,7 @@ async function runInvite(apiEndpoint, apiToken, date) {
       try {
         const { ok, status, json } = await callInviteAPIBatch(apiEndpoint, apiToken, batch.map(b => b.studentUid), assessmentId);
         const fbBatch = db.batch();
+        const bookingUpdates = [];
         if (ok) {
           const failedUids = new Set((json.failed_users_details || []).map(f => String(f.user_id || "").trim()));
           const now = new Date().toISOString();
@@ -549,23 +552,36 @@ async function runInvite(apiEndpoint, apiToken, date) {
             if (failedUids.has(b.studentUid)) {
               const reason = (json.failed_users_details || []).find(f => String(f.user_id) === b.studentUid)?.reason || "Failed";
               fbBatch.update(db.collection("bookingRows").doc(b.firestoreId), { inviteStatus: "failed", inviteError: reason });
+              bookingUpdates.push({ id: b.firestoreId, inviteStatus: "failed" });
               failed++;
             } else {
               fbBatch.update(db.collection("bookingRows").doc(b.firestoreId), { inviteStatus: "sent", invitedAt: now, inviteError: null });
+              bookingUpdates.push({ id: b.firestoreId, inviteStatus: "sent" });
               sent++;
             }
           }
         } else {
           const errorMsg = json.res_status || json.message || json.error || JSON.stringify(json).slice(0, 200) || `HTTP ${status}`;
           broadcast("error", `  Batch failed (${status}): ${errorMsg}`);
-          for (const b of batch) { fbBatch.update(db.collection("bookingRows").doc(b.firestoreId), { inviteStatus: "failed", inviteError: errorMsg }); failed++; }
+          for (const b of batch) {
+            fbBatch.update(db.collection("bookingRows").doc(b.firestoreId), { inviteStatus: "failed", inviteError: errorMsg });
+            bookingUpdates.push({ id: b.firestoreId, inviteStatus: "failed" });
+            failed++;
+          }
         }
         await fbBatch.commit();
+        broadcast("progress", "", { bookingUpdates });
       } catch (err) {
         broadcast("error", `  Batch error: ${err.message}`);
         const fbBatch = db.batch();
-        for (const b of batch) { fbBatch.update(db.collection("bookingRows").doc(b.firestoreId), { inviteStatus: "failed", inviteError: err.message }); failed++; }
+        const bookingUpdates = [];
+        for (const b of batch) {
+          fbBatch.update(db.collection("bookingRows").doc(b.firestoreId), { inviteStatus: "failed", inviteError: err.message });
+          bookingUpdates.push({ id: b.firestoreId, inviteStatus: "failed" });
+          failed++;
+        }
         await fbBatch.commit().catch(() => {});
+        broadcast("progress", "", { bookingUpdates });
       }
       await new Promise(r => setTimeout(r, 2000));
     }
