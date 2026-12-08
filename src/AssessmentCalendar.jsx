@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { getBookingsForDateRange, getSessionsForDateRange } from "./api/firestore";
+import { api } from "./api/client";
 
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -45,6 +46,7 @@ export default function AssessmentCalendar({ S, showToast }) {
   const [monthCursor, setMonthCursor] = useState(() => startOfMonth(new Date()));
   const [bookingRows, setBookingRows] = useState([]);
   const [examSessions, setExamSessions] = useState([]);
+  const [dbRangeRows, setDbRangeRows] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async (month) => {
@@ -52,12 +54,17 @@ export default function AssessmentCalendar({ S, showToast }) {
     try {
       const from = isoDate(startOfMonth(month));
       const to = isoDate(endOfMonth(month));
-      const [bookings, sessions] = await Promise.all([
+      const [bookings, sessions, dbRange] = await Promise.all([
         getBookingsForDateRange(from, to),
         getSessionsForDateRange(from, to),
+        // Live Postgres query — bookings for a date only land in Firestore
+        // once someone fetches/saves that date, so without this, future
+        // (and any not-yet-synced) dates would show no bookings at all.
+        api.get(`/api/bookings/fetch-db-range?from=${from}&to=${to}`).catch(() => null),
       ]);
       setBookingRows(bookings || []);
       setExamSessions(sessions || []);
+      setDbRangeRows(dbRange?.rows || []);
     } catch (err) {
       showToast(err.message || "Failed to load calendar data.", "error");
     }
@@ -72,8 +79,10 @@ export default function AssessmentCalendar({ S, showToast }) {
       if (!map.has(date)) map.set(date, { colleges: new Set(), bookings: 0, sessions: 0, published: 0, toPublish: 0 });
       return map.get(date);
     };
+    const syncedDates = new Set();
     bookingRows.forEach(r => {
       if (!r.contestDate) return;
+      syncedDates.add(r.contestDate);
       const s = get(r.contestDate);
       s.bookings++;
       if (r.campus) s.colleges.add(r.campus);
@@ -85,8 +94,17 @@ export default function AssessmentCalendar({ S, showToast }) {
       if (s.publishStatus === "published") stat.published++;
       else stat.toPublish++;
     });
+    // Fill in dates nobody has synced into Firestore yet (typically future
+    // ones) straight from the live DB counts, so they aren't blank.
+    dbRangeRows.forEach(r => {
+      const date = r.contest_date;
+      if (!date || syncedDates.has(date)) return;
+      const stat = get(date);
+      stat.bookings += Number(r.cnt) || 0;
+      if (r.campus) stat.colleges.add(r.campus);
+    });
     return map;
-  }, [bookingRows, examSessions]);
+  }, [bookingRows, examSessions, dbRangeRows]);
 
   const grid = useMemo(() => buildMonthGrid(monthCursor), [monthCursor]);
   const todayIso = isoDate(new Date());

@@ -41,4 +41,39 @@ router.get("/fetch-db", async (req, res) => {
   }
 });
 
+// Date-range booking counts, straight from Postgres — used by the Assessment
+// Calendar so future dates show real numbers even before anyone has synced
+// that day's bookings into Firestore (which only happens on-demand per date).
+router.get("/fetch-db-range", async (req, res) => {
+  const { from, to } = req.query;
+  if (!from || !to) return res.status(400).json({ error: "from and to query params required (YYYY-MM-DD)" });
+  const rawConn = process.env.CONTEST_BOOKINGS_DB_URL;
+  if (!rawConn) return res.status(500).json({ error: "CONTEST_BOOKINGS_DB_URL not configured on server" });
+
+  const client = new Client({
+    connectionString: rawConn.replace(/\?.*$/, ""),
+    ssl: { rejectUnauthorized: false },
+  });
+  try {
+    await client.connect();
+    const result = await client.query(
+      `SELECT to_char(cs.contest_date, 'YYYY-MM-DD') AS contest_date, cs.campus, COUNT(*) AS cnt
+       FROM contest_registrations cr
+       JOIN contest_slots cs ON cr.contest_slot_id = cs.id
+       WHERE cs.contest_date BETWEEN $1 AND $2
+         AND cr.is_cancelled = false
+         AND cs.is_active    = true
+         AND cs.is_deleted   = false
+       GROUP BY cs.contest_date, cs.campus
+       ORDER BY cs.contest_date`,
+      [from, to],
+    );
+    res.json({ rows: result.rows });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  } finally {
+    await client.end().catch(() => {});
+  }
+});
+
 export default router;
