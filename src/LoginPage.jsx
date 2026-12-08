@@ -116,19 +116,7 @@ export default function LoginPage() {
 
         {/* Header */}
         <div style={{ textAlign: "center", marginBottom: 28 }}>
-          <div style={{
-            width: 48, height: 48, borderRadius: 14, background: "#00c896",
-            margin: "0 auto 16px",
-            display: "flex", alignItems: "center", justifyContent: "center",
-            boxShadow: "0 4px 14px rgba(0,200,150,0.35)",
-          }}>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-            </svg>
-          </div>
-          <div style={{ fontFamily: "'Inter', sans-serif", fontWeight: 700, fontSize: 22, color: "#0f172a", letterSpacing: "-0.4px" }}>
-            NxtWave Admin
-          </div>
+          <img src="https://skill-assessments-automation.vercel.app/logo.svg" alt="Logo" style={{ height: 40, margin: "0 auto 16px", display: "block" }} />
           <div style={{ fontSize: 13, color: "#94a3b8", marginTop: 5 }}>
             {mode === "login" ? "Welcome back — sign in to continue" : "Create your account"}
           </div>

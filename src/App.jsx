@@ -83,7 +83,7 @@ function AppShell() {
     <div style={S.root}>
       <style>{css}</style>
       <aside style={S.sidebar}>
-        <div style={S.sidebarBrand}><span style={S.dot} />NxtWave Admin</div>
+        <div style={S.sidebarBrand}><img src="https://skill-assessments-automation.vercel.app/logo.svg" alt="Logo" style={{ height: 26 }} /></div>
         <nav style={S.sidebarNav}>
           {NAV_ITEMS.map(({ key, label, Icon, alwaysUnlocked }) => {
             const active = currentPage === key;

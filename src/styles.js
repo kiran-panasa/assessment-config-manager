@@ -12,7 +12,6 @@ export const S = {
   root: { minHeight:"100vh",background:"#f0f4f8",fontFamily:"'Inter',sans-serif",color:"#0f172a",display:"flex" },
   sidebar: { width:240,background:"#ffffff",borderRight:"1px solid #e2e8f0",display:"flex",flexDirection:"column",position:"fixed",top:0,left:0,bottom:0,zIndex:200,boxShadow:"2px 0 8px rgba(15,23,42,0.05)" },
   sidebarBrand: { padding:"24px 20px",borderBottom:"1px solid #e2e8f0",fontFamily:"'Inter',sans-serif",fontWeight:800,fontSize:15,color:"#0f172a",letterSpacing:"-0.3px",display:"flex",alignItems:"center",gap:10 },
-  dot: { width:8,height:8,borderRadius:"50%",background:"#00c896",display:"inline-block",flexShrink:0 },
   sidebarNav: { padding:"12px 10px",flex:1 },
   sidebarItem: (active) => ({ display:"flex",alignItems:"center",gap:11,width:"100%",padding:"10px 12px",borderRadius:8,fontFamily:"'Inter',sans-serif",fontWeight:600,fontSize:12.5,cursor:"pointer",color:active?"#059669":"#64748b",background:active?"#f0fdf9":"transparent",border:"none",borderLeft:active?"2px solid #00c896":"2px solid transparent",textAlign:"left",transition:"all 0.15s",marginBottom:2 }),
   main: { marginLeft:240,flex:1,minWidth:0,display:"flex",flexDirection:"column" },
