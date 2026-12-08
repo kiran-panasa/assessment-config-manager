@@ -9,8 +9,8 @@ export function cutoffDate() {
 }
 
 // ── In-memory read cache (per browser tab session) ──────────────────────────
-// Some collections (scheduled interviews, badge-eligible students, invited
-// emails) are read in full on every visit to their tab, which re-runs the
+// Some collections (badge-eligible students, invited emails) are read in
+// full on every visit to their tab, which re-runs the
 // same expensive query every time a route component remounts on navigation.
 // This cache makes a repeat visit reuse the last result instead of re-reading
 // Firestore; write functions below invalidate the relevant key so the data
@@ -376,48 +376,6 @@ export async function getSettings() {
 
 export async function saveSettings(data) {
   await setDoc(doc(db, "settings", "automation"), data, { merge: true });
-}
-
-// ── Interviews ────────────────────────────────────────────────────────────────
-
-export async function getInterviews(userEmail, isAdmin, force = false) {
-  const key = `interviews:${isAdmin ? "admin" : (userEmail || "").toLowerCase()}`;
-  return cachedRead(key, force, async () => {
-    const snap = isAdmin
-      ? await getDocs(query(
-          collection(db, "scheduledInterviews"),
-          where("interviewDate", ">=", cutoffDate()),
-          orderBy("interviewDate", "asc"),
-        ))
-      : await getDocs(query(
-          collection(db, "scheduledInterviews"),
-          where("panelistEmail", "==", (userEmail || "").toLowerCase()),
-          where("interviewDate", ">=", cutoffDate()),
-          orderBy("interviewDate", "asc"),
-        ));
-    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
-  });
-}
-
-export async function bulkCreateInterviews(rows) {
-  const now = new Date().toISOString();
-  for (let i = 0; i < rows.length; i += 499) {
-    const batch = writeBatch(db);
-    for (const row of rows.slice(i, i + 499)) {
-      batch.set(doc(collection(db, "scheduledInterviews")), { ...row, uploadedAt: now });
-    }
-    await batch.commit();
-  }
-  cacheInvalidate("interviews:");
-}
-
-// ── Completed Interviews (NIAT, synced from Interview Coordinator) ─────────────
-
-export async function getCompletedNiatInterviews(force = false) {
-  return cachedRead("completedNiatInterviews", force, async () => {
-    const snap = await getDocs(collection(db, "completedNiatInterviews"));
-    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
-  });
 }
 
 // ── Pre-invited Emails ────────────────────────────────────────────────────────

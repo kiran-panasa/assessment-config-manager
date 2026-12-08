@@ -231,31 +231,6 @@ export default function AboutPage({ S }) {
             </div>
           </Card>
 
-          {/* Interview Schedule */}
-          <Card>
-            <H3>Interview Schedule <Tag color="#64748b">interviews</Tag></H3>
-            <P>
-              Manage and view interview slots. An admin uploads a CSV with all interviews; each panelist then sees <strong>only their own rows</strong> — the table is automatically filtered by the logged-in user's email against the <Code>Panelist Email</Code> column.
-            </P>
-            <div style={{ padding: "12px 16px", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 8, fontSize: 12, color: "#475569", lineHeight: 1.7, marginBottom: 16 }}>
-              <strong>Required CSV columns:</strong> <Code>Candidate Name</Code>, <Code>Panelist Email</Code>. Optional: <Code>Candidate UID</Code>, <Code>Candidate Resume</Code>, <Code>Interview Date</Code>, <Code>Interview Time</Code>, <Code>Panelist Name</Code>, <Code>BOA</Code>, <Code>Meet Link</Code>, <Code>Recording Link</Code>, <Code>Interview Status</Code>, <Code>Role</Code>, <Code>Round</Code>.
-            </div>
-            <Divider />
-            <H3>Completed Interviews <Tag color="#94a3b8">admins only</Tag></H3>
-            <P>
-              A separate tab on this same page that syncs <strong>completed NIAT interviews</strong> from an external
-              system called <strong>Interview Coordinator</strong>, rather than CSV upload. Click <strong>Sync Now</strong> to
-              pull every interview completed since the last sync, store it locally, and group it into two sections —
-              <strong> Product Mastery</strong> and <strong>Systems Mastery</strong> — by matching keywords in the interview's
-              template name (Interview Coordinator has no dedicated category field, so this match is what sorts them).
-              Anything that looks like a NIAT interview but doesn't match either keyword still shows up, flagged as
-              Uncategorized, rather than being silently dropped.
-            </P>
-            <div style={{ padding: "12px 16px", background: "#fffbeb", border: "1px solid #fde68a", borderRadius: 8, fontSize: 12, color: "#92400e", lineHeight: 1.7 }}>
-              <strong>Requires setup:</strong> the backend needs <Code>INTERVIEW_COORDINATOR_API_URL</Code> and <Code>INTERVIEW_COORDINATOR_API_TOKEN</Code> configured (see <Code>server/.env.example</Code>), and Interview Coordinator's own sync endpoint must be active on their end. If Sync Now fails, the page keeps showing whatever was synced last rather than clearing the table.
-            </div>
-          </Card>
-
           {/* Admin Panel */}
           <Card>
             <H3>Admin Panel <Tag color="#ef4444">admin</Tag> <Tag color="#94a3b8">admins only</Tag></H3>
@@ -318,11 +293,10 @@ export default function AboutPage({ S }) {
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24 }}>
               {[
                 ["Frontend", "React + Vite, deployed as a static site on GitHub Pages. All styles are inline (no CSS framework). Routing via React Router."],
-                ["Auth & Database", "Firebase Authentication (email/password sign-in) + Firestore for all app data: bookings, sessions, assessments, users, roles, settings, interviews, and logs."],
+                ["Auth & Database", "Firebase Authentication (email/password sign-in) + Firestore for all app data: bookings, sessions, assessments, users, roles, settings, and logs."],
                 ["Local Server", "Node.js + Express + Playwright. Runs on the operator's machine (or hosted on Northflank). Handles Topin browser automation and the student invite API calls. Streams progress back to the browser via SSE."],
                 ["Topin Publisher extension", "A Chrome extension (topin-extension/) that does the same Topin publish automation as the local server, but as plain DOM events inside the operator's own logged-in browser tab instead of a Playwright-driven headless browser — no server to run, and no bot-detection risk."],
                 ["Topin", "The external assessment platform. Sessions are created/published here via the config URL stored in Assessment Configurations. Either the local server or the browser extension drives Topin's web UI."],
-                ["Interview Coordinator", "A separate external system that runs and records interviews. The Completed Interviews tab on Interview Schedule pulls completed NIAT interviews from its sync API into this app's own Firestore."],
                 ["Replit / Neon DB", "A Postgres database that holds the raw booking data. The 'Fetch from DB' feature in Student Bookings queries this via the backend API."],
                 ["TinyURL", "Third-party URL shortener API used to generate short links for student assessment URLs. Token is stored in Credentials and called from the local server."],
               ].map(([name, desc]) => (
