@@ -21,8 +21,12 @@ const AssessmentCalendar = lazy(() => import("./AssessmentCalendar"));
 
 function Toast({ id, message, type, onDone }) {
   useEffect(() => { const t=setTimeout(()=>onDone(id),2200); return ()=>clearTimeout(t); },[id,onDone]);
-  return <div style={{ background:type==="error"?"#ff4444":"#00c896",color:"#fff",padding:"12px 22px",borderRadius:8,fontFamily:"'Inter',sans-serif",fontSize:13,boxShadow:"0 4px 24px rgba(0,0,0,0.18)",animation:"slideUp 0.25s ease",pointerEvents:"none" }}>{message}</div>;
+  return <div style={{ background:type==="error"?"#ef4444":"#00c896",color:"#fff",padding:"12px 20px",borderRadius:12,fontFamily:"'Inter',sans-serif",fontSize:13,fontWeight:500,lineHeight:1.4,maxWidth:"min(420px, calc(100vw - 32px))",boxShadow:"0 8px 28px rgba(15,23,42,0.18)",animation:"slideUp 0.25s ease",pointerEvents:"none" }}>{message}</div>;
 }
+
+const IconMenu = () => (<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>);
+const IconLock = () => (<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>);
+const IconSignOut = () => (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>);
 
 const IconAssessment = ({ color }) => (<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg>);
 const IconBookings    = ({ color }) => (<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>);
@@ -45,6 +49,8 @@ function AppShell() {
   const navigate  = useNavigate();
   const location  = useLocation();
   const [toasts, setToasts] = useState([]);
+  const [navOpen, setNavOpen] = useState(false); // mobile slide-over menu (visual only)
+  useEffect(() => { setNavOpen(false); }, [location.pathname]);
   const showToast   = useCallback((message, type="success") => {
     const id = Math.random().toString(36).slice(2);
     setToasts(ts => [...ts, { id, message, type }]);
@@ -82,33 +88,44 @@ function AppShell() {
     <DataProvider>
     <div style={S.root}>
       <style>{css}</style>
-      <aside style={S.sidebar}>
-        <div style={S.sidebarBrand}><img src="https://skill-assessments-automation.vercel.app/logo.svg" alt="Logo" style={{ height: 26 }} /></div>
+      <div className="app-topbar no-print">
+        <button className="app-burger" aria-label="Open menu" aria-expanded={navOpen} onClick={() => setNavOpen(o => !o)}><IconMenu /></button>
+        <img src="https://skill-assessments-automation.vercel.app/logo.svg" alt="Logo" style={{ height: 24 }} />
+      </div>
+      {navOpen && <div className="app-scrim no-print" onClick={() => setNavOpen(false)} />}
+      <aside style={S.sidebar} className={`app-sidebar${navOpen ? " open" : ""}`}>
+        <div style={S.sidebarBrand} className="app-brand"><img src="https://skill-assessments-automation.vercel.app/logo.svg" alt="Logo" style={{ height: 30 }} /></div>
         <nav style={S.sidebarNav}>
           {NAV_ITEMS.map(({ key, label, Icon, alwaysUnlocked }) => {
             const active = currentPage === key;
             const locked = !alwaysUnlocked && key !== "admin" && key !== "calendar" && !allowedPages.includes(key);
             return (
               <button key={key}
+                className={`nav-item${active?" nav-active":""}${locked?" nav-locked":""}`}
                 style={{ ...S.sidebarItem(active), color:locked?"#cbd5e1":active?"#059669":"#64748b", cursor:locked?"not-allowed":"pointer" }}
                 title={locked?"Contact admin for access":undefined}
                 onClick={() => { if (locked) { showToast("Contact admin for access.", "error"); return; } navigate(`/${key}`); }}>
                 <Icon color={locked?"#cbd5e1":active?"#059669":"#64748b"} />
                 {label}
-                {locked && <span style={{ marginLeft:"auto",fontSize:10,color:"#cbd5e1" }}>🔒</span>}
+                {locked && <span className="nav-lock"><IconLock /></span>}
               </button>
             );
           })}
         </nav>
-        <div style={{ padding:"14px 12px",borderTop:"1px solid #e2e8f0" }}>
-          <div style={{ fontSize:11,color:"#0ea5e9",fontFamily:"'DM Mono',monospace",marginBottom:2,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",paddingLeft:4 }}>{userProfile.displayName||userProfile.email}</div>
-          <div style={{ fontSize:10,color:"#94a3b8",fontFamily:"'Inter',sans-serif",fontWeight:700,marginBottom:10,textTransform:"uppercase",letterSpacing:"0.1em",paddingLeft:4 }}>{userProfile.role?userProfile.role.replace(/-/g," "):"No Role"}</div>
-          <button onClick={()=>signOut(auth)} style={{ width:"100%",background:"transparent",border:"1px solid #e2e8f0",borderRadius:6,color:"#64748b",padding:"8px 12px",fontFamily:"'Inter',sans-serif",fontWeight:600,fontSize:11,cursor:"pointer",textAlign:"left" }}>Sign Out</button>
+        <div className="app-user">
+          <div className="app-user-row">
+            <div className="app-avatar">{(userProfile.displayName||userProfile.email||"?").trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase()}</div>
+            <div className="app-user-meta">
+              <div className="app-user-name" title={userProfile.displayName||userProfile.email}>{userProfile.displayName||userProfile.email}</div>
+              <div className="app-user-role">{userProfile.role?userProfile.role.replace(/-/g," "):"No Role"}</div>
+            </div>
+          </div>
+          <button className="signout-btn" onClick={()=>signOut(auth)}><IconSignOut />Sign Out</button>
         </div>
       </aside>
 
       <div style={S.main} className="app-main">
-        <Suspense fallback={<div style={{ padding:"80px 48px",color:"#94a3b8",fontFamily:"'Inter',sans-serif",fontSize:14 }}>Loading…</div>}>
+        <Suspense fallback={<div style={{ padding:"80px var(--page-x)",color:"#94a3b8",fontFamily:"'Inter',sans-serif",fontSize:14 }}>Loading…</div>}>
           <Routes>
             <Route path="/" element={<Navigate to={`/${allowedPages[0]||"assessments"}`} replace />} />
             <Route path="/assessments" element={<ProtectedRoute allowed={allowedPages.includes("assessments")||isAdminRole} fallback={`/${allowedPages[0]||"assessments"}`}><AssessmentsPage S={S} showToast={showToast} /></ProtectedRoute>} />
@@ -124,7 +141,7 @@ function AppShell() {
       </div>
 
       {toasts.length > 0 && (
-        <div style={{ position:"fixed",bottom:32,right:32,zIndex:9999,display:"flex",flexDirection:"column-reverse",gap:8 }}>
+        <div style={{ position:"fixed",bottom:24,right:16,left:"auto",zIndex:9999,display:"flex",flexDirection:"column-reverse",gap:8 }}>
           {toasts.map(t => <Toast key={t.id} id={t.id} message={t.message} type={t.type} onDone={dismissToast} />)}
         </div>
       )}

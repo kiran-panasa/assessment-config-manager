@@ -429,4 +429,17 @@ const CAL_CSS = `
     color: #a78bfa; padding-top: 2px; }
 
   @media (max-width: 1100px) { .ac-summary { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 700px) {
+    .ac-nav { margin-left: 0; width: 100%; justify-content: space-between; padding: 0 0 14px; }
+    .ac-card { padding: 10px; }
+    .ac-cell { min-height: 64px; padding: 6px 4px; }
+    .ac-weekday { padding: 8px 2px; text-align: center; font-size: 9.5px; }
+    .ac-cell-top { justify-content: center; position: relative; }
+    .ac-cell-top .ac-dot { position: absolute; top: 0; right: 0; width: 6px; height: 6px; }
+    .ac-bookings-num { font-size: 13px; }
+    .ac-bookings-label, .ac-college-count { display: none; }
+    .ac-legend { flex-wrap: wrap; gap: 8px 14px; }
+    .ac-legend-hint { margin-left: 0; width: 100%; }
+    .ac-panel { width: 100%; max-width: 100vw; }
+  }
 `;
