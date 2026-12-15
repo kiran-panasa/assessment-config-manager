@@ -1,6 +1,9 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { getBookingsForDateRange, getSessionsForDateRange } from "./api/firestore";
 import { api } from "./api/client";
+
+const CACHE_FRESH_MS = 60_000;
+const DB_RANGE_TIMEOUT_MS = 30_000;
 
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -48,27 +51,73 @@ export default function AssessmentCalendar({ S, showToast }) {
   const [examSessions, setExamSessions] = useState([]);
   const [dbRangeRows, setDbRangeRows] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [dbSyncing, setDbSyncing] = useState(false); // live DB counts still on their way
+
+  // Per-month results are kept in memory so flipping back to a month is instant.
+  // A cached month is shown immediately and re-fetched quietly once it is older
+  // than CACHE_FRESH_MS, so numbers never stay stale for long.
+  const cacheRef = useRef(new Map());
+  const reqRef = useRef(0);
 
   const load = useCallback(async (month) => {
-    setLoading(true);
-    try {
-      const from = isoDate(startOfMonth(month));
-      const to = isoDate(endOfMonth(month));
-      const [bookings, sessions, dbRange] = await Promise.all([
-        getBookingsForDateRange(from, to),
-        getSessionsForDateRange(from, to),
-        // Live Postgres query — bookings for a date only land in Firestore
-        // once someone fetches/saves that date, so without this, future
-        // (and any not-yet-synced) dates would show no bookings at all.
-        api.get(`/api/bookings/fetch-db-range?from=${from}&to=${to}`).catch(() => null),
-      ]);
-      setBookingRows(bookings || []);
-      setExamSessions(sessions || []);
-      setDbRangeRows(dbRange?.rows || []);
-    } catch (err) {
-      showToast(err.message || "Failed to load calendar data.", "error");
+    const from = isoDate(startOfMonth(month));
+    const to = isoDate(endOfMonth(month));
+    const reqId = ++reqRef.current;
+    const isStale = () => reqId !== reqRef.current; // user already moved to another month
+
+    const cached = cacheRef.current.get(from);
+    if (cached) {
+      setBookingRows(cached.bookings);
+      setExamSessions(cached.sessions);
+      setDbRangeRows(cached.db);
+      setLoading(false);
+      if (Date.now() - cached.ts < CACHE_FRESH_MS) return;
+    } else {
+      setLoading(true);
     }
-    setLoading(false);
+
+    const entry = { ts: Date.now(), bookings: cached?.bookings || [], sessions: cached?.sessions || [], db: cached?.db || [] };
+
+    // Firestore data (bookings + sessions) paints the calendar as soon as it arrives.
+    const firestorePart = Promise.all([
+      getBookingsForDateRange(from, to),
+      getSessionsForDateRange(from, to),
+    ]).then(([bookings, sessions]) => {
+      entry.bookings = bookings || [];
+      entry.sessions = sessions || [];
+      if (isStale()) return;
+      setBookingRows(entry.bookings);
+      setExamSessions(entry.sessions);
+      setLoading(false);
+    });
+
+    // Live Postgres query — bookings for a date only land in Firestore
+    // once someone fetches/saves that date, so without this, future
+    // (and any not-yet-synced) dates would show no bookings at all.
+    // It goes through the remote server and can be slow (cold start / DB
+    // connect), so it no longer blocks the calendar: its counts fill in
+    // whenever they arrive, and it gives up after DB_RANGE_TIMEOUT_MS.
+    setDbSyncing(true);
+    const dbPart = Promise.race([
+      api.get(`/api/bookings/fetch-db-range?from=${from}&to=${to}`).catch(() => null),
+      new Promise(resolve => setTimeout(() => resolve(null), DB_RANGE_TIMEOUT_MS)),
+    ]).then(dbRange => {
+      entry.db = dbRange?.rows || [];
+      if (isStale()) return;
+      setDbRangeRows(entry.db);
+      setDbSyncing(false);
+    });
+
+    try {
+      await firestorePart;
+      await dbPart;
+      cacheRef.current.set(from, entry);
+    } catch (err) {
+      if (!isStale()) {
+        showToast(err.message || "Failed to load calendar data.", "error");
+        setLoading(false);
+      }
+    }
   }, [showToast]);
 
   useEffect(() => { load(monthCursor); }, [monthCursor, load]);
@@ -248,6 +297,7 @@ export default function AssessmentCalendar({ S, showToast }) {
             <span><i className="ac-dot ac-dot-done" />All published</span>
             <span><i className="ac-dot ac-dot-pending" />Pending publish</span>
             <span><i className="ac-scale" />Darker = more bookings</span>
+            {dbSyncing && !loading && <span className="ac-syncing"><i />Fetching live bookings…</span>}
             <span className="ac-legend-hint">Click a day for colleges and session details</span>
           </div>
         </div>
@@ -403,6 +453,8 @@ const CAL_CSS = `
   .ac-dot-pending { background: #f5a623; }
   .ac-scale { width: 34px; height: 8px; border-radius: 4px; display: inline-block;
     background: linear-gradient(90deg, rgba(0,200,150,.04), rgba(0,200,150,.34)); border: 1px solid #e2e8f0; }
+  .ac-syncing { color: #64748b; }
+  .ac-syncing i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #d1f5e9; border-top-color: #00c896; animation: acSpin .8s linear infinite; display: inline-block; }
   .ac-legend-hint { margin-left: auto; color: #a0aec0; }
 
   .ac-scrim { position: fixed; inset: 0; background: rgba(15,23,42,.18); z-index: 300; animation: fadeIn .15s ease; }
