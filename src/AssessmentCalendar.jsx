@@ -468,7 +468,7 @@ const CAL_CSS = `
   .ac-seg-btn { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: 9px;
     border: none; background: transparent; color: #475569; cursor: pointer; }
   .ac-seg-btn:hover { background: #f1f5f9; color: #0f172a; }
-  .ac-month-label { font-family: 'Inter', sans-serif; font-weight: 800; font-size: 14.5px; color: #0f172a;
+  .ac-month-label { font-family: 'Inter', sans-serif; font-weight: 600; font-size: 14.5px; color: #334155;
     min-width: 138px; text-align: center; letter-spacing: -0.2px; }
   .ac-month-label span { color: #94a3b8; font-weight: 600; }
   .ac-icon-btn { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;
@@ -490,7 +490,7 @@ const CAL_CSS = `
   .ac-tone-green { --tint: #e6faf4; --ink: #059669; }
   .ac-tile-main { min-width: 0; flex: 1; }
   .ac-tile-label { font: 600 10.5px 'Inter', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #94a3b8; }
-  .ac-tile-value { font: 800 26px 'Inter', sans-serif; color: #0f172a; letter-spacing: -0.8px; margin-top: 3px; line-height: 1.1;
+  .ac-tile-value { font: 600 26px 'Inter', sans-serif; color: #334155; letter-spacing: -0.8px; margin-top: 3px; line-height: 1.1;
     display: flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }
   .ac-tile-note { font: 600 11px 'Inter', sans-serif; color: #d97706; letter-spacing: 0; }
   .ac-tile .ac-bar { margin-top: 10px; }
@@ -499,7 +499,7 @@ const CAL_CSS = `
   .ac-card { position: relative; background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 20px;
     box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 6px 20px rgba(15,23,42,.04); }
   .ac-card-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; padding: 0 2px; }
-  .ac-card-title { font: 800 17px 'Inter', sans-serif; color: #0f172a; letter-spacing: -0.4px; display: flex; align-items: baseline; gap: 10px; }
+  .ac-card-title { font: 600 17px 'Inter', sans-serif; color: #334155; letter-spacing: -0.4px; display: flex; align-items: baseline; gap: 10px; }
   .ac-card-title span { font: 500 12.5px 'Inter', sans-serif; color: #94a3b8; letter-spacing: 0; }
   .ac-legend { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font: 600 11px 'Inter', sans-serif; color: #64748b; }
   .ac-legend span { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px; background: #f8fafc; border: 1px solid #edf1f6; }
@@ -535,7 +535,7 @@ const CAL_CSS = `
 
   .ac-cell-body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 5px; padding-top: 4px; animation: fadeIn .2s ease; }
   .ac-bookings { display: flex; align-items: baseline; gap: 6px; }
-  .ac-bookings-num { font: 800 24px 'Inter', sans-serif; color: #0f172a; letter-spacing: -0.9px; line-height: 1; font-variant-numeric: tabular-nums; }
+  .ac-bookings-num { font: 600 22px 'Inter', sans-serif; color: #334155; letter-spacing: -0.9px; line-height: 1; font-variant-numeric: tabular-nums; }
   .ac-bookings-label { font: 500 11px 'Inter', sans-serif; color: #94a3b8; }
   .ac-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font: 500 11px 'Inter', sans-serif; color: #64748b; }
   .ac-meta em { width: 3px; height: 3px; border-radius: 50%; background: #cbd5e1; }
@@ -568,7 +568,7 @@ const CAL_CSS = `
   .ac-panel-head { display: flex; align-items: flex-start; justify-content: space-between; padding: 24px 26px 20px;
     background: linear-gradient(135deg, #ecfdf7 0%, #f8fffc 60%, #fff 100%); border-bottom: 1px solid #e3f6ee; }
   .ac-panel-kicker { font: 700 11px 'Inter', sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #00a87e; }
-  .ac-panel-title { font: 800 21px 'Inter', sans-serif; color: #0f172a; letter-spacing: -0.5px; margin-top: 5px; }
+  .ac-panel-title { font: 600 21px 'Inter', sans-serif; color: #334155; letter-spacing: -0.5px; margin-top: 5px; }
   .ac-panel-body { padding: 22px 26px 28px; }
   .ac-panel-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .ac-pstat { position: relative; border: 1px solid #edf1f6; border-radius: 12px; padding: 14px 14px 12px; background: #fff; overflow: hidden; }
