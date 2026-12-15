@@ -290,7 +290,6 @@ export default function AssessmentCalendar({ S, showToast }) {
             <div className="ac-legend">
               <span><i className="ac-dot ac-dot-done" />All published</span>
               <span><i className="ac-dot ac-dot-pending" />Pending publish</span>
-              <span><i className="ac-vol-key" />Bookings vs busiest day</span>
             </div>
           </div>
 
@@ -306,7 +305,6 @@ export default function AssessmentCalendar({ S, showToast }) {
               const isWeekend = idx % 7 >= 5;
               const collegeCount = stat ? stat.colleges.size : 0;
               const allPublished = hasData && stat.sessions > 0 && stat.toPublish === 0;
-              const volume = hasData && !loading && maxBookings ? Math.max(6, (stat.bookings / maxBookings) * 100) : 0;
 
               const cls = ["ac-cell"];
               if (!inMonth) cls.push("ac-out");
@@ -344,13 +342,10 @@ export default function AssessmentCalendar({ S, showToast }) {
                       </div>
                       <div className="ac-meta">
                         {collegeCount > 0 && <span>{collegeCount} {collegeCount === 1 ? "college" : "colleges"}</span>}
-                        {collegeCount > 0 && stat.sessions > 0 && <em />}
-                        {stat.sessions > 0 && <span>{fmt(stat.sessions)} {stat.sessions === 1 ? "session" : "sessions"}</span>}
                       </div>
                     </div>
                   )}
 
-                  {volume > 0 && <div className="ac-vol"><i style={{ width: `${volume}%` }} /></div>}
                 </div>
               );
             })}
