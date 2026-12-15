@@ -51,6 +51,18 @@ function AppShell() {
   const [toasts, setToasts] = useState([]);
   const [navOpen, setNavOpen] = useState(false); // mobile slide-over menu (visual only)
   useEffect(() => { setNavOpen(false); }, [location.pathname]);
+
+  // Once signed in and idle, download the other pages' code in the background so
+  // clicking a sidebar item switches instantly instead of waiting on a download.
+  useEffect(() => {
+    if (userProfile?.status !== "active") return;
+    const warm = () => [
+      () => import("./AssessmentCalendar"), () => import("./AssessmentsPage"), () => import("./StudentBookings"),
+      () => import("./CreateAssessments"), () => import("./InvitedStudents"), () => import("./AdminPanel"), () => import("./AboutPage"),
+    ].forEach(load => load().catch(() => {}));
+    const id = typeof requestIdleCallback === "function" ? requestIdleCallback(warm, { timeout: 4000 }) : setTimeout(warm, 1500);
+    return () => { typeof cancelIdleCallback === "function" && typeof id === "number" ? cancelIdleCallback(id) : clearTimeout(id); };
+  }, [userProfile?.status]);
   const showToast   = useCallback((message, type="success") => {
     const id = Math.random().toString(36).slice(2);
     setToasts(ts => [...ts, { id, message, type }]);

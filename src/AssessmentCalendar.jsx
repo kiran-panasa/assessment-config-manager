@@ -4,6 +4,33 @@ import { api } from "./api/client";
 
 const CACHE_FRESH_MS = 60_000;
 const DB_RANGE_TIMEOUT_MS = 30_000;
+const SNAPSHOT_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
+
+// Month results kept for the whole browser session (survives leaving the page).
+const MONTH_CACHE = new Map();
+
+// Last-seen numbers per month, kept in localStorage so the calendar can paint
+// instantly on the next visit while fresh data loads in the background.
+// Only the small per-day summary is stored, never the raw booking rows.
+const snapKey = (monthKey) => `acal:v1:${monthKey}`;
+function readSnapshot(monthKey) {
+  try {
+    const raw = JSON.parse(localStorage.getItem(snapKey(monthKey)) || "null");
+    if (!raw || Date.now() - raw.ts > SNAPSHOT_MAX_AGE_MS) return null;
+    return new Map(raw.days.map(([date, d]) => [date, {
+      colleges: new Set(d.c), bookings: d.b, sessions: d.s, published: d.p, toPublish: d.t,
+    }]));
+  } catch { return null; }
+}
+function writeSnapshot(monthKey, statsMap, monthPrefix) {
+  try {
+    const days = [];
+    statsMap.forEach((v, date) => {
+      if (date.startsWith(monthPrefix)) days.push([date, { c: [...v.colleges], b: v.bookings, s: v.sessions, p: v.published, t: v.toPublish }]);
+    });
+    localStorage.setItem(snapKey(monthKey), JSON.stringify({ ts: Date.now(), days }));
+  } catch { /* storage full or blocked: skip */ }
+}
 
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -52,11 +79,14 @@ export default function AssessmentCalendar({ S, showToast }) {
   const [dbRangeRows, setDbRangeRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [dbSyncing, setDbSyncing] = useState(false); // live DB counts still on their way
+  const [freshKey, setFreshKey] = useState(null);     // month whose rows above are up to date
+  const [snapshot, setSnapshot] = useState(null);     // last-seen numbers shown while loading
+  const [refreshing, setRefreshing] = useState(false);
+  const monthKey = isoDate(startOfMonth(monthCursor));
 
-  // Per-month results are kept in memory so flipping back to a month is instant.
+  // Per-month results are kept in memory so reopening a month is instant.
   // A cached month is shown immediately and re-fetched quietly once it is older
   // than CACHE_FRESH_MS, so numbers never stay stale for long.
-  const cacheRef = useRef(new Map());
   const reqRef = useRef(0);
 
   const load = useCallback(async (month) => {
@@ -65,15 +95,21 @@ export default function AssessmentCalendar({ S, showToast }) {
     const reqId = ++reqRef.current;
     const isStale = () => reqId !== reqRef.current; // user already moved to another month
 
-    const cached = cacheRef.current.get(from);
+    const cached = MONTH_CACHE.get(from);
     if (cached) {
       setBookingRows(cached.bookings);
       setExamSessions(cached.sessions);
       setDbRangeRows(cached.db);
+      setFreshKey(from);
       setLoading(false);
       if (Date.now() - cached.ts < CACHE_FRESH_MS) return;
     } else {
-      setLoading(true);
+      // Nothing in memory: paint last visit's numbers right away if we have them.
+      const snap = readSnapshot(from);
+      setSnapshot(snap);
+      setFreshKey(null);
+      setLoading(!snap);
+      setRefreshing(!!snap);
     }
 
     const entry = { ts: Date.now(), bookings: cached?.bookings || [], sessions: cached?.sessions || [], db: cached?.db || [] };
@@ -88,7 +124,9 @@ export default function AssessmentCalendar({ S, showToast }) {
       if (isStale()) return;
       setBookingRows(entry.bookings);
       setExamSessions(entry.sessions);
+      setFreshKey(from);
       setLoading(false);
+      setRefreshing(false);
     });
 
     // Live Postgres query — bookings for a date only land in Firestore
@@ -111,11 +149,12 @@ export default function AssessmentCalendar({ S, showToast }) {
     try {
       await firestorePart;
       await dbPart;
-      cacheRef.current.set(from, entry);
+      MONTH_CACHE.set(from, entry);
     } catch (err) {
       if (!isStale()) {
         showToast(err.message || "Failed to load calendar data.", "error");
         setLoading(false);
+        setRefreshing(false);
       }
     }
   }, [showToast]);
@@ -123,6 +162,7 @@ export default function AssessmentCalendar({ S, showToast }) {
   useEffect(() => { load(monthCursor); }, [monthCursor, load]);
 
   const statsByDate = useMemo(() => {
+    if (freshKey !== monthKey) return snapshot || new Map();
     const map = new Map();
     const get = (date) => {
       if (!map.has(date)) map.set(date, { colleges: new Set(), bookings: 0, sessions: 0, published: 0, toPublish: 0 });
@@ -153,7 +193,12 @@ export default function AssessmentCalendar({ S, showToast }) {
       if (r.campus) stat.colleges.add(r.campus);
     });
     return map;
-  }, [bookingRows, examSessions, dbRangeRows]);
+  }, [bookingRows, examSessions, dbRangeRows, freshKey, monthKey, snapshot]);
+
+  // Remember this month's final numbers for the next visit.
+  useEffect(() => {
+    if (freshKey === monthKey && !loading && !dbSyncing) writeSnapshot(monthKey, statsByDate, monthKey.slice(0, 7));
+  }, [freshKey, monthKey, loading, dbSyncing, statsByDate]);
 
   const grid = useMemo(() => buildMonthGrid(monthCursor), [monthCursor]);
   const todayIso = isoDate(new Date());
@@ -297,7 +342,7 @@ export default function AssessmentCalendar({ S, showToast }) {
             <span><i className="ac-dot ac-dot-done" />All published</span>
             <span><i className="ac-dot ac-dot-pending" />Pending publish</span>
             <span><i className="ac-scale" />Darker = more bookings</span>
-            {dbSyncing && !loading && <span className="ac-syncing"><i />Fetching live bookings…</span>}
+            {(dbSyncing || refreshing) && !loading && <span className="ac-syncing"><i />{refreshing ? "Updating with latest data…" : "Fetching live bookings…"}</span>}
             <span className="ac-legend-hint">Click a day for colleges and session details</span>
           </div>
         </div>

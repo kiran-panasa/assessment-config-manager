@@ -79,7 +79,7 @@ export const css = `
   .app-scrim { display: none; }
   @media (max-width: 860px) {
     .app-topbar { display: flex; align-items: center; gap: 12px; position: fixed; top: 0; left: 0; right: 0; height: var(--topbar-h);
-      padding: 0 14px; background: rgba(255,255,255,.95); backdrop-filter: blur(10px); border-bottom: 1px solid #e2e8f0; z-index: 150; }
+      padding: 0 14px; background: rgba(255,255,255,.98); border-bottom: 1px solid #e2e8f0; z-index: 150; }
     .app-burger { width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px;
       border: 1px solid #e2e8f0; background: #fff; color: #334155; cursor: pointer; }
     .app-sidebar { transform: translateX(-100%); width: 272px !important; }
@@ -111,7 +111,7 @@ export const S = {
   sidebarItem: (active) => ({ display:"flex",alignItems:"center",gap:11,width:"100%",padding:"10px 12px",borderRadius:10,fontFamily:"'Inter',sans-serif",fontWeight:active?700:600,fontSize:13,lineHeight:1.3,cursor:"pointer",color:active?"#059669":"#64748b",background:"transparent",border:"none",boxShadow:active?"inset 3px 0 0 #00c896":"none",textAlign:"left",marginBottom:3 }),
 
   main: { marginLeft:"var(--sidebar-w)",paddingTop:"var(--topbar-h)",flex:1,minWidth:0,display:"flex",flexDirection:"column" },
-  header: { borderBottom:"1px solid #e2e8f0",padding:"0 var(--page-x)",display:"flex",alignItems:"flex-end",flexWrap:"wrap",columnGap:28,background:"rgba(255,255,255,0.92)",backdropFilter:"saturate(180%) blur(10px)",WebkitBackdropFilter:"saturate(180%) blur(10px)",position:"sticky",top:"var(--topbar-h)",zIndex:100,boxShadow:"0 1px 3px rgba(15,23,42,0.04)" },
+  header: { borderBottom:"1px solid #e2e8f0",padding:"0 var(--page-x)",display:"flex",alignItems:"flex-end",flexWrap:"wrap",columnGap:28,background:"rgba(255,255,255,0.98)",position:"sticky",top:"var(--topbar-h)",zIndex:100,boxShadow:"0 1px 3px rgba(15,23,42,0.04)" },
   headerTitle: { fontFamily:"'Inter',sans-serif",fontWeight:700,fontSize:14,color:"#64748b",paddingBottom:20,paddingTop:20,marginRight:8,letterSpacing:"-0.1px" },
   nav: { display:"flex",gap:0,flexWrap:"wrap" },
   navItem: (active) => ({ padding:"18px 16px",fontFamily:"'Inter',sans-serif",fontWeight:600,fontSize:13,cursor:"pointer",color:active?"#0f172a":"#64748b",background:"none",border:"none",borderBottom:active?"2px solid #00c896":"2px solid transparent",transition:"color 0.15s, border-color 0.15s" }),
