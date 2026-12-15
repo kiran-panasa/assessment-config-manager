@@ -134,6 +134,13 @@ export default function AssessmentCalendar({ S, showToast }) {
     return t;
   }, [statsByDate, monthCursor]);
 
+  const maxBookings = useMemo(() => {
+    const prefix = isoDate(monthCursor).slice(0, 7);
+    let max = 0;
+    statsByDate.forEach((s, date) => { if (date.startsWith(prefix)) max = Math.max(max, s.bookings); });
+    return max;
+  }, [statsByDate, monthCursor]);
+
   const isCurrentMonth = isoDate(monthCursor).slice(0, 7) === todayIso.slice(0, 7);
   const shiftMonth = (delta) => setMonthCursor(m => new Date(m.getFullYear(), m.getMonth() + delta, 1));
 
@@ -192,8 +199,9 @@ export default function AssessmentCalendar({ S, showToast }) {
               const hasData = !!stat && (stat.bookings > 0 || stat.sessions > 0);
               const isToday = iso === todayIso;
               const isWeekend = idx % 7 >= 5;
-              const colleges = stat ? [...stat.colleges].sort() : [];
+              const collegeCount = stat ? stat.colleges.size : 0;
               const allPublished = hasData && stat.sessions > 0 && stat.toPublish === 0;
+              const tint = hasData && !loading && maxBookings ? 0.04 + 0.18 * (stat.bookings / maxBookings) : 0;
 
               const cls = ["ac-cell"];
               if (!inMonth) cls.push("ac-out");
@@ -205,6 +213,7 @@ export default function AssessmentCalendar({ S, showToast }) {
 
               return (
                 <div key={iso} className={cls.join(" ")}
+                  style={tint ? { backgroundColor: `rgba(0, 200, 150, ${tint.toFixed(3)})` } : undefined}
                   role={hasData ? "button" : undefined}
                   tabIndex={hasData ? 0 : undefined}
                   aria-label={hasData ? `${date.toDateString()}: ${stat.bookings} bookings, ${stat.sessions} sessions` : undefined}
@@ -213,32 +222,18 @@ export default function AssessmentCalendar({ S, showToast }) {
 
                   <div className="ac-cell-top">
                     <span className={`ac-daynum${isToday ? " ac-today" : ""}`}>{date.getDate()}</span>
-                    {hasData && stat.sessions > 0 && (
-                      allPublished
-                        ? <span className="ac-status ac-status-done" title="All sessions published">✓</span>
-                        : <span className="ac-status ac-status-pending" title="Sessions waiting to publish">{stat.toPublish} pending</span>
+                    {hasData && !loading && stat.sessions > 0 && (
+                      <span className={`ac-dot ${allPublished ? "ac-dot-done" : "ac-dot-pending"}`}
+                        title={allPublished ? "All sessions published" : `${stat.toPublish} sessions pending`} />
                     )}
                   </div>
 
                   {hasData && !loading && (
                     <div className="ac-cell-body">
-                      <div className="ac-bookings">
-                        <span className="ac-bookings-num">{fmt(stat.bookings)}</span>
-                        <span className="ac-bookings-label">bookings</span>
-                      </div>
-
-                      {stat.sessions > 0 && (
-                        <div className="ac-sessions">
-                          <ProgressBar done={stat.published} total={stat.sessions} thin />
-                          <span>{stat.published}/{stat.sessions} published</span>
-                        </div>
-                      )}
-
-                      {colleges.length > 0 && (
-                        <div className="ac-colleges">
-                          {colleges.slice(0, 3).map(n => <div key={n} className="ac-college" title={n}>{n}</div>)}
-                          {colleges.length > 3 && <div className="ac-more">+{colleges.length - 3} more</div>}
-                        </div>
+                      <span className="ac-bookings-num">{fmt(stat.bookings)}</span>
+                      <span className="ac-bookings-label">bookings</span>
+                      {collegeCount > 0 && (
+                        <span className="ac-college-count">{collegeCount} {collegeCount === 1 ? "college" : "colleges"}</span>
                       )}
                     </div>
                   )}
@@ -250,9 +245,10 @@ export default function AssessmentCalendar({ S, showToast }) {
           {loading && <div className="ac-loading"><span />Loading month…</div>}
 
           <div className="ac-legend">
-            <span><i className="ac-dot" style={{ background: "#00c896" }} />All published</span>
-            <span><i className="ac-dot" style={{ background: "#f5a623" }} />Pending publish</span>
-            <span className="ac-legend-hint">Click a day for full details</span>
+            <span><i className="ac-dot ac-dot-done" />All published</span>
+            <span><i className="ac-dot ac-dot-pending" />Pending publish</span>
+            <span><i className="ac-scale" />Darker = more bookings</span>
+            <span className="ac-legend-hint">Click a day for colleges and session details</span>
           </div>
         </div>
       </div>
@@ -309,11 +305,11 @@ function Chevron({ dir }) {
   );
 }
 
-function ProgressBar({ done, total, thin }) {
+function ProgressBar({ done, total }) {
   const pct = total ? Math.min(100, (done / total) * 100) : 0;
   const color = total && done >= total ? "#00c896" : "#f5a623";
   return (
-    <div className={`ac-bar${thin ? " ac-bar-thin" : ""}`}>
+    <div className="ac-bar">
       <div style={{ width: `${pct}%`, background: color }} />
     </div>
   );
@@ -367,40 +363,30 @@ const CAL_CSS = `
     background: #fafbfd; border-bottom: 1px solid #edf1f6; }
   .ac-weekday.ac-weekend { color: #b8c2d1; }
 
-  .ac-cell { position: relative; min-height: 132px; padding: 10px 12px 12px; background: #fff;
+  .ac-cell { position: relative; min-height: 112px; padding: 10px 12px 12px; display: flex; flex-direction: column; background: #fff;
     border-right: 1px solid #f1f4f8; border-bottom: 1px solid #f1f4f8; outline: none;
     transition: background-color .14s ease, box-shadow .14s ease; }
   .ac-grid > .ac-cell:nth-child(7n) { border-right: none; }
   .ac-cell-weekend { background: #fcfdfe; }
-  .ac-cell:hover { background: #f7fdfb; box-shadow: inset 0 0 0 1px #bfeedd; }
+  .ac-cell:hover { box-shadow: inset 0 0 0 1px #7fdcc0; }
   .ac-has-data { cursor: pointer; }
   .ac-has-data:focus-visible { box-shadow: inset 0 0 0 2px #00c896; }
-  .ac-selected, .ac-selected:hover { background: #f0fdf9; box-shadow: inset 0 0 0 2px #00c896; }
+  .ac-selected, .ac-selected:hover { box-shadow: inset 0 0 0 2px #00c896; }
   .ac-out { background: #fbfcfd; }
   .ac-out:hover { background: #fbfcfd; box-shadow: none; }
   .ac-out .ac-daynum { color: #cbd5e1; }
 
-  .ac-cell-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
+  .ac-cell-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
   .ac-daynum { font: 600 12.5px 'Inter', sans-serif; color: #334155; min-width: 24px; height: 24px;
     display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; }
   .ac-today { background: #00c896; color: #fff; font-weight: 700; box-shadow: 0 2px 6px rgba(0,200,150,.35); }
-  .ac-status { font: 600 9.5px 'Inter', sans-serif; border-radius: 999px; padding: 2px 7px; white-space: nowrap; }
-  .ac-status-done { background: #e6faf3; color: #00a87e; padding: 2px 6px; }
-  .ac-status-pending { background: #fff6e5; color: #c2770a; }
-
-  .ac-cell-body { display: flex; flex-direction: column; gap: 8px; animation: fadeIn .2s ease; }
-  .ac-bookings { display: flex; align-items: baseline; gap: 5px; }
-  .ac-bookings-num { font: 800 17px 'Inter', sans-serif; color: #0f172a; letter-spacing: -0.4px; }
-  .ac-bookings-label { font: 500 10.5px 'Inter', sans-serif; color: #94a3b8; }
-  .ac-sessions { display: flex; flex-direction: column; gap: 4px; }
-  .ac-sessions span { font: 500 10px 'DM Mono', monospace; color: #64748b; }
-  .ac-colleges { display: flex; flex-direction: column; gap: 2px; padding-top: 6px; border-top: 1px dashed #edf1f6; }
-  .ac-college { font: 500 10.5px 'Inter', sans-serif; color: #5b21b6; white-space: nowrap; overflow: hidden;
-    text-overflow: ellipsis; }
-  .ac-more { font: 600 10px 'Inter', sans-serif; color: #94a3b8; }
+  .ac-cell-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2px; animation: fadeIn .2s ease; }
+  .ac-bookings-num { font: 800 22px 'Inter', sans-serif; color: #0f172a; letter-spacing: -0.6px; line-height: 1.1; }
+  .ac-bookings-label { font: 500 10.5px 'Inter', sans-serif; color: #64748b; }
+  .ac-college-count { margin-top: 6px; font: 500 10.5px 'Inter', sans-serif; color: #64748b; }
 
   .ac-bar { height: 6px; background: #eef2f7; border-radius: 999px; overflow: hidden; }
-  .ac-bar-thin { height: 4px; }
   .ac-bar > div { height: 100%; border-radius: 999px; transition: width .4s ease; }
 
   .ac-loading { position: absolute; inset: 18px; display: flex; align-items: center; justify-content: center; gap: 10px;
@@ -412,7 +398,11 @@ const CAL_CSS = `
   .ac-legend { display: flex; align-items: center; gap: 18px; margin-top: 14px; padding: 0 4px;
     font: 500 11.5px 'Inter', sans-serif; color: #64748b; }
   .ac-legend span { display: inline-flex; align-items: center; gap: 6px; }
-  .ac-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .ac-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .ac-dot-done { background: #00c896; }
+  .ac-dot-pending { background: #f5a623; }
+  .ac-scale { width: 34px; height: 8px; border-radius: 4px; display: inline-block;
+    background: linear-gradient(90deg, rgba(0,200,150,.04), rgba(0,200,150,.34)); border: 1px solid #e2e8f0; }
   .ac-legend-hint { margin-left: auto; color: #a0aec0; }
 
   .ac-scrim { position: fixed; inset: 0; background: rgba(15,23,42,.18); z-index: 300; animation: fadeIn .15s ease; }
