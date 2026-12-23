@@ -88,7 +88,7 @@ async function tryRestoreSession(context, page) {
     // Navigate to a protected page (not just root) — root loads without full auth
     await page.goto("https://config.topin.tech/home", { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.waitForTimeout(2000); // allow client-side redirects to settle
-    const valid = page.url().includes("config.topin.tech") && !page.url().includes("accounts.ccbp.in");
+    const valid = page.url().includes("config.topin.tech") && !page.url().includes("accounts.topin.tech");
     if (valid) { broadcast("success", "[SESSION] Restored saved session."); return true; }
     broadcast("info", "[SESSION] Saved session expired — falling back to OTP login.");
     return false;
@@ -226,7 +226,7 @@ async function publishOneSession(page, session, assessments) {
   broadcast("info", `  Opening: ${viewUrl.slice(0, 80)}`);
   await page.goto(viewUrl, { waitUntil: "domcontentloaded", timeout: 60000 });
   await page.waitForTimeout(2000); // allow client-side redirects to settle
-  if (page.url().includes("accounts.ccbp.in"))
+  if (page.url().includes("accounts.topin.tech"))
     throw new Error("Session expired — re-run with a fresh OTP.");
 
   const cloneLocator = page.locator('button, a, [role="button"]').filter({ hasText: /clone assessment/i }).first();
@@ -334,19 +334,20 @@ async function publishOneSession(page, session, assessments) {
 
 // ── Topin login ───────────────────────────────────────────────────────────────
 
-async function loginToTopin(page, mobile, otp) {
+async function loginToTopin(page, email, otp) {
   broadcast("info", "Navigating to Topin…");
   await page.goto("https://config.topin.tech/", { waitUntil: "domcontentloaded", timeout: 90000 });
   await waitForPageSettled(page);
-  if (!page.url().includes("accounts.ccbp.in/login")) {
+  if (!page.url().includes("accounts.topin.tech/login")) {
     await page.context().clearCookies();
     await page.goto("https://config.topin.tech/", { waitUntil: "domcontentloaded", timeout: 90000 });
     await waitForPageSettled(page);
   }
-  if (!page.url().includes("accounts.ccbp.in/login"))
+  if (!page.url().includes("accounts.topin.tech/login"))
     throw new Error(`Could not reach Topin login. URL: ${page.url()}`);
 
-  await page.locator('input[placeholder="Enter Number"]').fill(mobile);
+  // Topin's login page switched from a mobile+OTP form to email+OTP.
+  await page.locator('input[type="email"], input[placeholder*="email" i]').first().fill(email);
   await page.getByRole("button", { name: "GET OTP" }).click();
   await page.waitForTimeout(2000);
 
@@ -400,7 +401,7 @@ async function logJob(type, startMs, stats) {
 
 // ── Main publish loop ─────────────────────────────────────────────────────────
 
-async function runPublish(mobile, otp, date) {
+async function runPublish(email, otp, date) {
   const startMs = Date.now();
   cancelRequested = false;
   broadcast("info", "Fetching sessions from Firestore…");
@@ -438,7 +439,7 @@ async function runPublish(mobile, otp, date) {
 
   let passed = 0, failed = 0;
   try {
-    if (!sessionRestored) { await loginToTopin(page, mobile, otp); await saveSession(context); }
+    if (!sessionRestored) { await loginToTopin(page, email, otp); await saveSession(context); }
     for (const session of sessions) {
       if (cancelRequested) { broadcast("warn", "Cancelled."); break; }
       const num = passed + failed + 1;
@@ -622,12 +623,12 @@ router.get("/network-log", requireAuth, requireAdmin, (_req, res) => {
 
 router.post("/run", requireAuth, requireAdmin, async (req, res) => {
   if (jobRunning) return res.status(409).json({ error: "A job is already running." });
-  const { mobile, otp, date } = req.body;
-  if (!mobile || !otp) return res.status(400).json({ error: "mobile and otp required" });
+  const { email, otp, date } = req.body;
+  if (!email || !otp) return res.status(400).json({ error: "email and otp required" });
   jobRunning = true;
   res.json({ started: true });
   await new Promise(r => setTimeout(r, 400));
-  runPublish(mobile, otp, date || null)
+  runPublish(email, otp, date || null)
     .catch(err => broadcast("error", `Fatal: ${err.message}`))
     .finally(() => { jobRunning = false; });
 });

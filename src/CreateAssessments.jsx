@@ -24,9 +24,9 @@ export default function CreateAssessments({ S, showToast }) {
   const [serverOnline, setServerOnline] = useState(null);
 
   const [creds, setCreds] = useState({
-    mobile: "", otp: "",
+    email: "dinesh.simhadri@nxtwave.co.in", otp: "",
     apiEndpoint: "", apiToken: "",
-    topinLoginUrl: "https://accounts.ccbp.in/login?client_id=topin_config&auth_client_id=topin&call_back_url=https://config.topin.tech/&mode=otp",
+    topinLoginUrl: "https://accounts.topin.tech/login?client_id=topin_config&call_back_url=https://config.topin.tech/",
   });
   const [credsSaved, setCredsSaved] = useState(false);
   const [credsLoaded, setCredsLoaded] = useState(false);
@@ -178,13 +178,13 @@ export default function CreateAssessments({ S, showToast }) {
   const handlePublish = async () => {
     if (!getLocalServerUrl()) { showToast("Set Local Server URL in Credentials tab first.", "error"); return; }
     if (!serverOnline) { showToast("Local server offline. Run: node src/index.js", "error"); return; }
-    if (!creds.mobile || !creds.otp) { showToast("Enter Topin mobile and OTP in Credentials tab first.", "error"); return; }
+    if (!creds.email || !creds.otp) { showToast("Enter Topin email and OTP in Credentials tab first.", "error"); return; }
     setLogs([]);
     setRunning("publish");
     startSSE();
     try {
       await localApi.post("/api/publish/run", {
-        mobile: creds.mobile, otp: creds.otp,
+        email: creds.email, otp: creds.otp,
         date: selDate || null,
         topinLoginUrl: creds.topinLoginUrl || null,
       });
@@ -284,7 +284,7 @@ export default function CreateAssessments({ S, showToast }) {
               <div style={{ marginBottom: 20 }}>
                 <label style={S.label}>Topin Login URL</label>
                 <input style={S.input} type="url"
-                  placeholder="https://accounts.ccbp.in/login?client_id=topin_config…"
+                  placeholder="https://accounts.topin.tech/login?client_id=topin_config…"
                   value={creds.topinLoginUrl}
                   onChange={e => setCreds(p => ({ ...p, topinLoginUrl: e.target.value.trim() }))} />
                 <div style={{ marginTop: 6, fontSize: 11, color: "#94a3b8" }}>
@@ -293,9 +293,9 @@ export default function CreateAssessments({ S, showToast }) {
               </div>
               <div style={S.grid2}>
                 <div>
-                  <label style={S.label}>Mobile Number</label>
-                  <input style={S.input} type="tel" placeholder="9876543210"
-                    value={creds.mobile} onChange={e => setCreds(p => ({ ...p, mobile: e.target.value }))} />
+                  <label style={S.label}>Mail Id</label>
+                  <input style={S.input} type="email" placeholder="name@nxtwave.co.in"
+                    value={creds.email} onChange={e => setCreds(p => ({ ...p, email: e.target.value }))} />
                 </div>
                 <div>
                   <label style={S.label}>OTP</label>
