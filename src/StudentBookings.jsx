@@ -176,6 +176,12 @@ export default function StudentBookings({ S, showToast }) {
   const t3Filtered = t3Date==="All"?userMapping:userMapping.filter(r=>r.contestDate===t3Date);
   const t1AnyActive = Object.values(t1Filters).some(v=>v!=="All");
   const t2AnyActive = Object.values(t2Filters).some(v=>v!=="All");
+  // Bulk delete needs a filter, or a specific date picked at the top
+  // ("Delete all for <date>"). Never enabled for the default today+tomorrow view.
+  const t1CanBulk = t1AnyActive || !!selectedDate;
+  const t2CanBulk = t2AnyActive || !!selectedDate;
+  const t1Deletable = t1Filtered.filter(r=>r.inviteStatus!=="sent").length;
+  const t2Deletable = t2Filtered.filter(s=>s.publishStatus!=="published").length;
   const rowsToSave = useMemo(()=>csvData?(dupChoice==="overwrite"?csvData.rows:csvData.newRows):[],[csvData,dupChoice]);
 
   const processFile = async (file, buf) => {
@@ -269,8 +275,8 @@ export default function StudentBookings({ S, showToast }) {
   };
 
   const openDeleteModal = (table) => {
-    if (table==="bookings") { const toDelete=t1Filtered.filter(r=>r.inviteStatus!=="sent"),blocked=t1Filtered.filter(r=>r.inviteStatus==="sent").length; setDeleteModal({table:"bookings",tableName:"Slot Bookings",toDelete,blocked}); }
-    else { const toDelete=t2Filtered.filter(s=>s.publishStatus!=="published"),blocked=t2Filtered.filter(s=>s.publishStatus==="published").length; setDeleteModal({table:"sessions",tableName:"Unique Assessments",toDelete,blocked}); }
+    if (table==="bookings") { const toDelete=t1Filtered.filter(r=>r.inviteStatus!=="sent"),blocked=t1Filtered.filter(r=>r.inviteStatus==="sent").length; setDeleteModal({table:"bookings",tableName:"Slot Bookings",toDelete,blocked,date:t1AnyActive?null:selectedDate}); }
+    else { const toDelete=t2Filtered.filter(s=>s.publishStatus!=="published"),blocked=t2Filtered.filter(s=>s.publishStatus==="published").length; setDeleteModal({table:"sessions",tableName:"Unique Assessments",toDelete,blocked,date:t2AnyActive?null:selectedDate}); }
   };
 
   const handleBulkDelete = async () => {
@@ -409,7 +415,7 @@ export default function StudentBookings({ S, showToast }) {
                 <div style={{ display:"flex",gap:8,alignItems:"flex-end",marginLeft:"auto" }}>
                   {t1AnyActive&&<button onClick={()=>{ setT1Filters(T1_FILTER_INIT); setT1Page(1); }} style={{ ...S.btn("secondary"),padding:"7px 14px",fontSize:12 }}>Reset</button>}
                   {t1AnyActive&&t1Filtered.length>0&&<button onClick={downloadBookingsCSV} style={{ ...S.btn("secondary"),padding:"7px 14px",fontSize:12 }}>Download CSV</button>}
-                  <button disabled={!t1AnyActive} onClick={()=>openDeleteModal("bookings")} style={{ ...S.btn("danger"),padding:"7px 16px",fontSize:12,opacity:!t1AnyActive?0.35:1 }}>Delete {t1AnyActive?`${t1Filtered.filter(r=>r.inviteStatus!=="sent").length} records`:"…"}</button>
+                  <button disabled={!t1CanBulk} title={t1CanBulk?"":"Pick a date at the top or a filter first"} onClick={()=>openDeleteModal("bookings")} style={{ ...S.btn("danger"),padding:"7px 16px",fontSize:12,opacity:!t1CanBulk?0.35:1 }}>{t1AnyActive?`Delete ${t1Deletable} records`:selectedDate?`Delete all for ${selectedDate} (${t1Deletable})`:"Delete …"}</button>
                 </div>
               </div>
             </div>
@@ -448,7 +454,7 @@ export default function StudentBookings({ S, showToast }) {
                 <div style={{ display:"flex",gap:8,alignItems:"flex-end",marginLeft:"auto" }}>
                   {t2AnyActive&&<button onClick={()=>{ setT2Filters(T2_FILTER_INIT); setT2Page(1); }} style={{ ...S.btn("secondary"),padding:"7px 14px",fontSize:12 }}>Reset</button>}
                   {t2Filtered.length>0&&<button style={{ ...S.btn("secondary"),padding:"7px 14px",fontSize:12 }} onClick={()=>downloadCSV(t2Filtered.map(s=>[s.assessmentTitle,s.dateOfAssessment,s.startTimeSlot,s.endTimeSlot,s.uniqueExamId,sessionStudentCount.get(s.sessionKey)??0,s.topinAssessmentId??"",s.publishStatus??"pending",s.viewAssessmentUrl??"",s.assessmentLink??"",s.viewDetailsUrl??""]),T2_COLS,`unique-assessments${selectedDate?`-${selectedDate}`:""}.csv`)}>Download CSV</button>}
-                  <button disabled={!t2AnyActive} onClick={()=>openDeleteModal("sessions")} style={{ ...S.btn("danger"),padding:"7px 16px",fontSize:12,opacity:!t2AnyActive?0.35:1 }}>Delete {t2AnyActive?`${t2Filtered.filter(s=>s.publishStatus!=="published").length} records`:"…"}</button>
+                  <button disabled={!t2CanBulk} title={t2CanBulk?"":"Pick a date at the top or a filter first"} onClick={()=>openDeleteModal("sessions")} style={{ ...S.btn("danger"),padding:"7px 16px",fontSize:12,opacity:!t2CanBulk?0.35:1 }}>{t2AnyActive?`Delete ${t2Deletable} records`:selectedDate?`Delete all for ${selectedDate} (${t2Deletable})`:"Delete …"}</button>
                 </div>
               </div>
             </div>
@@ -551,7 +557,7 @@ export default function StudentBookings({ S, showToast }) {
       {deleteModal&&(
         <div style={{ position:"fixed",inset:0,background:"rgba(15,23,42,0.5)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:9999 }}>
           <div style={{ background:"#fff",borderRadius:12,padding:"32px 36px",maxWidth:460,width:"90%",boxShadow:"0 20px 60px rgba(0,0,0,0.25)" }}>
-            <div style={{ fontFamily:"'Inter',sans-serif",fontWeight:800,fontSize:18,color:"#0f172a",marginBottom:4 }}>Delete {deleteModal.tableName}</div>
+            <div style={{ fontFamily:"'Inter',sans-serif",fontWeight:800,fontSize:18,color:"#0f172a",marginBottom:4 }}>Delete {deleteModal.tableName}{deleteModal.date?` — ${deleteModal.date}`:""}</div>
             <div style={{ fontSize:13,color:"#94a3b8",marginBottom:24 }}>This action cannot be undone.</div>
             <div style={{ background:"#f8fafc",border:"1px solid #e2e8f0",borderRadius:8,padding:"16px 20px",marginBottom:24 }}>
               {deleteModal.toDelete.length>0?<div style={{ fontSize:13,color:"#059669",fontFamily:"'Inter',sans-serif",fontWeight:600,marginBottom:deleteModal.blocked>0?6:0 }}>✓ {deleteModal.toDelete.length} record{deleteModal.toDelete.length!==1?"s":""} will be deleted</div>:<div style={{ fontSize:13,color:"#94a3b8" }}>No deletable records match the current filters.</div>}
